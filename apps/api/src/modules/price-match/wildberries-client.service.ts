@@ -13,8 +13,10 @@ export interface WbProduct {
   /** Compact «name: value» list of the card's characteristics. */
   options: string[];
   description: string | null;
-  /** Main photo (webp) on the WB CDN. */
+  /** Main photo (webp) on the WB CDN, full size. */
   photoUrl: string;
+  /** The same photo, small (516×688) — enough for the AI check, ~4× fewer tokens. */
+  photoThumbUrl: string;
   /** Last price from the price history, ₽ (the live price API refuses server IPs). */
   priceRub: number | null;
 }
@@ -85,6 +87,7 @@ export class WildberriesClientService {
       options: options.slice(0, 25).map((o) => `${o.name}: ${o.value}`),
       description: card.description ? card.description.slice(0, 1200) : null,
       photoUrl: `${base}/images/big/1.webp`,
+      photoThumbUrl: `${base}/images/c516x688/1.webp`,
       priceRub,
     };
   }

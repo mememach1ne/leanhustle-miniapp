@@ -8,8 +8,20 @@ import { ChatCalcService } from '../chat-calc/chat-calc.service';
 import { SettingsService } from '../settings/settings.service';
 import { type WbProduct, wbArticleFromLink, WildberriesClientService } from './wildberries-client.service';
 
-/** Claude model for building the Poizon query and checking candidate photos. */
-const MODEL = 'claude-opus-5-5';
+/** Cheap model: builds the Poizon query and compares the photos. */
+const MODEL_FAST = 'claude-haiku-5-5';
+/** Re-checks a candidate only when the fast model isn't sure. */
+const MODEL_CHECK = 'claude-sonnet-5-5';
+/** $ per 1M tokens (input, output) — for the cost line in the reply and the log. */
+const PRICE_PER_M: Record<string, [number, number]> = {
+  [MODEL_FAST]: [0.1, 0.5],
+  [MODEL_CHECK]: [2, 10],
+};
+const MODEL_LABEL: Record<string, string> = { [MODEL_FAST]: 'Haiku', [MODEL_CHECK]: 'Sonnet' };
+/** The same WB product isn't checked again for a day. */
+const CACHE_MS = 24 * 60 * 60 * 1000;
+/** Poizon's CDN (Aliyun OSS) resizes on the fly: 175 KB → ~7 KB, ~150 image tokens instead of ~1300. */
+const POIZON_THUMB = 'x-oss-process=image/resize,w_384/format,webp';
 const MAX_CANDIDATES = 8;
 const MAX_IMAGE_BYTES = 4 * 1024 * 1024;
 const LINK_RE = /https?:\/\/[^\s<>"']+/gi;
@@ -23,6 +35,17 @@ interface Match {
   how: 'article' | 'photo';
   note?: string;
 }
+
+/** Tokens spent on one check, per Claude call. */
+interface Spend {
+  calls: Array<{ model: string; input: number; output: number }>;
+}
+
+const spendUsd = (spend: Spend) =>
+  spend.calls.reduce((sum, c) => {
+    const [pin, pout] = PRICE_PER_M[c.model] ?? [0, 0];
+    return sum + (c.input * pin + c.output * pout) / 1_000_000;
+  }, 0);
 
 const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 const rub = (n: number) => `${new Intl.NumberFormat('ru-RU').format(Math.round(n))} ₽`;
@@ -40,6 +63,7 @@ const normArticle = (s: string) => s.toUpperCase().replace(/[\s\-_./]/g, '');
 export class PriceMatchService {
   private readonly logger = new Logger(PriceMatchService.name);
   private readonly running = new Set<string>();
+  private readonly cache = new Map<number, { match: Match | null; at: number }>();
   private client: Anthropic | null = null;
 
   constructor(
@@ -95,7 +119,15 @@ export class PriceMatchService {
         await this.send(input.chatId, 'Не получилось открыть этот товар на Wildberries. Проверьте ссылку.');
         return;
       }
-      const match = await this.findOnPoizon(product);
+      const spend: Spend = { calls: [] };
+      const cached = this.cache.get(product.nm);
+      const fromCache = Boolean(cached && Date.now() - cached.at < CACHE_MS);
+      const match = fromCache ? cached!.match : await this.findOnPoizon(product, spend);
+      const costLine = fromCache ? '<i>Проверка: из кэша (за сутки)</i>' : this.costLine(spend);
+      this.logger.log(
+        `Price match WB ${product.nm}: ${match ? `${match.how} → spu ${match.item.spuId}` : 'none'}` +
+          (fromCache ? ' (cache)' : ` · ${spend.calls.map((c) => `${c.model} ${c.input}/${c.output}`).join(', ') || 'no AI'} · $${spendUsd(spend).toFixed(5)}`),
+      );
       if (!match && !this.anthropic()) {
         // Without the key only the article search ran — «нет» would be misleading.
         await this.send(
@@ -104,11 +136,15 @@ export class PriceMatchService {
         );
         return;
       }
+      if (!fromCache && (match || spend.calls.length > 0)) this.cache.set(product.nm, { match, at: Date.now() });
       if (!match) {
-        await this.send(input.chatId, `На Poizon такого товара нет.\n\n<i>WB: ${esc(product.name)}</i>`);
+        await this.send(
+          input.chatId,
+          `На Poizon такого товара нет.\n\n<i>WB: ${esc(product.name)}</i>${costLine ? `\n${costLine}` : ''}`,
+        );
         return;
       }
-      await this.send(input.chatId, await this.describe(product, match));
+      await this.send(input.chatId, `${await this.describe(product, match)}${costLine ? `\n${costLine}` : ''}`);
       // The usual «Расчёт» card: sizes with prices, delivery to the city, «Оформить».
       await this.calc.intake({
         telegramId: input.telegramId,
@@ -125,7 +161,17 @@ export class PriceMatchService {
     }
   }
 
-  private async findOnPoizon(product: WbProduct): Promise<Match | null> {
+  /** «Проверка: Haiku → Sonnet · 3 512 / 420 токенов · ≈ $0.0012» (null when no AI ran). */
+  private costLine(spend: Spend): string | null {
+    if (spend.calls.length === 0) return null;
+    const models = [...new Set(spend.calls.map((c) => MODEL_LABEL[c.model] ?? c.model))].join(' → ');
+    const input = spend.calls.reduce((n, c) => n + c.input, 0);
+    const output = spend.calls.reduce((n, c) => n + c.output, 0);
+    const fmt = (n: number) => new Intl.NumberFormat('ru-RU').format(n);
+    return `<i>Проверка: ${models} · ${fmt(input)} / ${fmt(output)} токенов · ≈ $${spendUsd(spend).toFixed(4)}</i>`;
+  }
+
+  private async findOnPoizon(product: WbProduct, spend: Spend): Promise<Match | null> {
     const seen = new Map<string, CatalogEngineItem>();
     const remember = (items: CatalogEngineItem[]) => items.forEach((i) => seen.set(i.spuId, i));
 
@@ -143,14 +189,14 @@ export class PriceMatchService {
       this.logger.warn('ANTHROPIC_API_KEY is not set — price match by photo is off');
       return null;
     }
-    const wbPhoto = await this.image(product.photoUrl);
-    const query = await this.buildQuery(client, product, wbPhoto);
+    const wbPhoto = (await this.image(product.photoThumbUrl)) ?? (await this.image(product.photoUrl));
+    const query = await this.buildQuery(client, product, wbPhoto, spend);
     if (!query) return null;
     remember((await this.engine.search(query).catch(() => [] as CatalogEngineItem[])).slice(0, MAX_CANDIDATES));
 
     const candidates = [...seen.values()].slice(0, MAX_CANDIDATES);
     if (candidates.length === 0) return null;
-    return this.pickSame(client, product, wbPhoto, candidates);
+    return this.pickSame(client, product, wbPhoto, candidates, spend);
   }
 
   private articleCandidates(product: WbProduct): string[] {
@@ -166,9 +212,16 @@ export class PriceMatchService {
     return unique;
   }
 
-  private async buildQuery(client: Anthropic, product: WbProduct, photo: ImageBlock | null): Promise<string | null> {
+  private async buildQuery(
+    client: Anthropic,
+    product: WbProduct,
+    photo: ImageBlock | null,
+    spend: Spend,
+  ): Promise<string | null> {
     const result = await this.ask<{ query: string | null }>(
       client,
+      MODEL_FAST,
+      spend,
       [
         ...(photo ? [photo] : []),
         {
@@ -200,12 +253,13 @@ export class PriceMatchService {
     product: WbProduct,
     wbPhoto: ImageBlock | null,
     candidates: CatalogEngineItem[],
+    spend: Spend,
   ): Promise<Match | null> {
     const content: Array<ImageBlock | TextBlock> = [
       { type: 'text', text: `Product A — from Wildberries:\n${this.cardText(product)}` },
       ...(wbPhoto ? [wbPhoto] : []),
     ];
-    const images = await Promise.all(candidates.map((c) => this.image(c.image)));
+    const images = await Promise.all(candidates.map((c) => this.image(this.thumb(c.image))));
     candidates.forEach((c, i) => {
       content.push({ type: 'text', text: `Candidate ${i} — Poizon: ${c.title}${c.article ? ` (article ${c.article})` : ''}` });
       const img = images[i];
@@ -222,23 +276,39 @@ export class PriceMatchService {
       ].join('\n'),
     });
 
-    const result = await this.ask<{ index: number | null; confidence: 'high' | 'medium' | 'low'; reason: string }>(
-      client,
-      content,
-      {
-        type: 'object',
-        properties: {
-          index: { type: ['integer', 'null'] },
-          confidence: { type: 'string', enum: ['high', 'medium', 'low'] },
-          reason: { type: 'string' },
-        },
-        required: ['index', 'confidence', 'reason'],
-        additionalProperties: false,
+    const schema = {
+      type: 'object',
+      properties: {
+        index: { type: ['integer', 'null'] },
+        confidence: { type: 'string', enum: ['high', 'medium', 'low'] },
+        reason: { type: 'string' },
       },
-    );
-    if (!result || result.index === null || result.confidence !== 'high') return null;
-    const item = candidates[result.index];
-    return item ? { item, how: 'photo', note: result.reason } : null;
+      required: ['index', 'confidence', 'reason'],
+      additionalProperties: false,
+    };
+    type Verdict = { index: number | null; confidence: 'high' | 'medium' | 'low'; reason: string };
+    const accept = (v: Verdict | null): Match | null => {
+      if (!v || v.index === null || v.confidence !== 'high') return null;
+      const item = candidates[v.index];
+      return item ? { item, how: 'photo', note: v.reason } : null;
+    };
+
+    // Haiku decides when it is sure either way; only a «medium» answer goes to Sonnet.
+    const fast = await this.ask<Verdict>(client, MODEL_FAST, spend, content, schema);
+    if (fast?.confidence !== 'medium') return accept(fast);
+    return accept(await this.ask<Verdict>(client, MODEL_CHECK, spend, content, schema));
+  }
+
+  /** Small copy of a Poizon photo (their CDN resizes on request). */
+  private thumb(url: string | null | undefined): string | null {
+    if (!url) return null;
+    try {
+      const parsed = new URL(url);
+      if (!/(^|\.)(poizon\.com|dewu\.com|dewucdn\.com)$/i.test(parsed.hostname) || parsed.search) return url;
+      return `${url}?${POIZON_THUMB}`;
+    } catch {
+      return url;
+    }
   }
 
   private cardText(product: WbProduct): string {
@@ -257,18 +327,22 @@ export class PriceMatchService {
   /** One structured-output call; null on refusal / unparsable answer. */
   private async ask<T>(
     client: Anthropic,
+    model: string,
+    spend: Spend,
     content: Array<ImageBlock | TextBlock>,
     schema: Record<string, unknown>,
   ): Promise<T | null> {
+    const isCheck = model === MODEL_CHECK;
     const response = await client.beta.messages.create({
-      model: MODEL,
+      model,
       max_tokens: 4000,
-      betas: ['server-side-fallback-2026-07-01'],
-      // A declined request is re-run on Anthropic's recommended fallback model.
-      fallbacks: 'default',
-      output_config: { effort: 'low', format: { type: 'json_schema', schema } },
+      // Sonnet: a declined request is re-run on Anthropic's recommended fallback model
+      // (Haiku 5.5 has no server-side fallback).
+      ...(isCheck ? { betas: ['server-side-fallback-2026-07-01'], fallbacks: 'default' as const } : {}),
+      output_config: { effort: isCheck ? 'medium' : 'low', format: { type: 'json_schema', schema } },
       messages: [{ role: 'user', content }],
     });
+    spend.calls.push({ model, input: response.usage.input_tokens, output: response.usage.output_tokens });
     if (response.stop_reason === 'refusal') {
       this.logger.warn('Price match: Claude declined the request');
       return null;
@@ -284,6 +358,7 @@ export class PriceMatchService {
 
   /** Downloads a photo and inlines it (the WB / Poizon CDNs may not be reachable from Anthropic). */
   private async image(url: string | null | undefined): Promise<ImageBlock | null> {
+    if (!url) return null;
     if (!url || !/^https?:\/\//i.test(url)) return null;
     try {
       const res = await fetch(url, { signal: AbortSignal.timeout(10_000), headers: { 'User-Agent': 'Mozilla/5.0' } });
