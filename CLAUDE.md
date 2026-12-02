@@ -16,7 +16,7 @@ Git: `github.com/mememach1ne/leanhustle-miniapp`, ветка `master`. Комм�
 - Не относится к проекту: `leanhustle.net` — статический сайт владельца (`/var/www/leanhustle.net`); `work.leanhustle.net` — `lh-workbot`.
 
 ## Сервер и деплой
-- Хост **`91.236.186.168`** (Ubuntu 24.04). SSH-ключ `~/.ssh/lh_workbot_deploy` (root ко всему серверу). Код в **`/opt/app`**, pm2 (через tsx, без сборки api/bot):
+- Хост **`91.236.186.168`** (Ubuntu 24.04). SSH-ключ `~/.ssh/id_ed25519` (`leanhustle-deploy`, root ко всему серверу; `lh_workbot_deploy` сервер не принимает). Код в **`/opt/app`**, pm2 (через tsx, без сборки api/bot):
   - `web` → `next start -p 3000`; `api` → `tsx apps/api/src/main.ts` (порт **3002**); `bot` → `tsx apps/bot/src/main.ts`
 - **БД: локальный PostgreSQL 16 на сервере** (не Neon). Таблицы `_prisma_migrations` нет → `scripts/deploy.sh` (шаг migrate) ломается, деплой делаем вручную.
 - **Порядок выкатки** (с локальной машины по ssh):
