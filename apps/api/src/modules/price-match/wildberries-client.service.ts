@@ -22,7 +22,8 @@ export interface WbProduct {
 const UA =
   'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36';
 const HEADERS = { 'User-Agent': UA, Accept: '*/*', Origin: 'https://www.wildberries.ru', Referer: 'https://www.wildberries.ru/' };
-const MAX_BASKET = 40;
+/** WB adds baskets as it grows (new ids sit on 48–49 in 12.2026); all are probed in parallel. */
+const MAX_BASKET = 99;
 
 /** WB product id (nm) from a link: /catalog/123456/detail.aspx, ?nm=123456, card=123456. */
 export function wbArticleFromLink(link: string): number | null {
@@ -88,7 +89,7 @@ export class WildberriesClientService {
     };
   }
 
-  /** Probes basket-01…40 in parallel (a HEAD-like GET of card.json); the winner is cached per vol. */
+  /** Probes basket-01…99 in parallel (a HEAD-like GET of card.json); the winner is cached per vol. */
   private async findBasket(vol: number, path: string): Promise<string | null> {
     const cached = this.basketByVol.get(vol);
     if (cached && (await this.exists(`https://basket-${cached}.wbbasket.ru/${path}/info/ru/card.json`))) return cached;
