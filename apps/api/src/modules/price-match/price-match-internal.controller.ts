@@ -1,10 +1,19 @@
 import { Body, Controller, HttpCode, Inject, Post, UseGuards } from '@nestjs/common';
+import { IsOptional, IsString, MaxLength } from 'class-validator';
 
 import { InternalBotTokenGuard } from '../auth/guards/internal-bot-token.guard';
 import { ChatLinksDto } from '../chat-calc/chat-calc-internal.controller';
 import { PriceMatchService } from './price-match.service';
 
-/** Bot only: a message with a Russian marketplace link (handled for the owner only). */
+export class PriceMatchDto extends ChatLinksDto {
+  /** A photo sent to the bot (Telegram file_id of the largest size); `text` is its caption. */
+  @IsOptional()
+  @IsString()
+  @MaxLength(256)
+  photoFileId?: string;
+}
+
+/** Bot only: a Russian marketplace link, a photo or «найди …» (handled for the owner only). */
 @Controller()
 @UseGuards(InternalBotTokenGuard)
 export class PriceMatchInternalController {
@@ -12,7 +21,7 @@ export class PriceMatchInternalController {
 
   @Post('price-match-internal/links')
   @HttpCode(200)
-  links(@Body() dto: ChatLinksDto): Promise<{ handled: boolean }> {
+  links(@Body() dto: PriceMatchDto): Promise<{ handled: boolean }> {
     return this.priceMatch.intake(dto);
   }
 }

@@ -22,23 +22,28 @@ const PRODUCT_LINK_RE = /(dw4\.co|dewu\.com|poizon\.com|poizonresell\.com)/i;
  * Hands a private message with Poizon links to the api, which builds the
  * multi-link «Расчёт» card. True when the message was taken.
  */
-const RU_MARKET_LINK_RE = /(wildberries\.|wb\.ru|ozon\.ru|market\.yandex\.|megamarket\.ru|lamoda\.ru|aliexpress\.ru)/i;
+const RU_MARKET_LINK_RE = /(wildberries\.|wb\.ru|ozon\.ru|market\.yandex\.|ya\.cc\/|megamarket\.ru|lamoda\.ru|aliexpress\.ru)/i;
+/** «найди Nike Dunk Low Panda» — the owner's search by name. */
+const SEARCH_RE = /^\s*(?:найди|найти|поиск)[\s:,.-]+\S/i;
 
 /**
- * Test feature for the owner: a Russian marketplace link → the same product on
- * Poizon. The api decides who may use it (owner only) and answers in the chat.
+ * Test feature for the owner: a Russian marketplace link, a photo or «найди …» →
+ * the same product on Poizon. The api decides who may use it (owner only) and answers in the chat.
  */
 export async function forwardMarketplaceLinks(ctx: BotContext): Promise<boolean> {
   const from = ctx.from;
-  const text = ctx.message && 'text' in ctx.message ? ctx.message.text : '';
-  if (!from || !ctx.access || !ctx.chat || ctx.chat.type !== 'private' || !text || !RU_MARKET_LINK_RE.test(text)) {
-    return false;
-  }
+  const message = ctx.message;
+  const photos = message && 'photo' in message ? message.photo : undefined;
+  const text =
+    message && 'text' in message ? message.text : message && 'caption' in message ? (message.caption ?? '') : '';
+  const wanted = Boolean(photos?.length) || RU_MARKET_LINK_RE.test(text) || SEARCH_RE.test(text);
+  if (!from || !ctx.access || !ctx.chat || ctx.chat.type !== 'private' || !wanted) return false;
   try {
     const { handled } = await apiService.priceMatchLinks({
       telegramId: String(from.id),
       chatId: String(ctx.chat.id),
       text,
+      photoFileId: photos?.length ? photos[photos.length - 1].file_id : undefined,
       username: from.username,
       firstName: from.first_name,
       lastName: from.last_name,

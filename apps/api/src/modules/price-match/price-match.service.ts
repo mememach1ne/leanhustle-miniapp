@@ -26,9 +26,59 @@ const MAX_CANDIDATES = 8;
 const MAX_IMAGE_BYTES = 4 * 1024 * 1024;
 const LINK_RE = /https?:\/\/[^\s<>"']+/gi;
 const OTHER_RU_MARKETS = /(ozon\.ru|market\.yandex\.|ya\.cc|megamarket\.ru|lamoda\.ru|aliexpress\.ru)/i;
+/** «найди Nike Dunk Low Panda» — search by a typed name. */
+const SEARCH_RE = /^\s*(?:найди|найти|поиск)[\s:,.-]+([\s\S]+)$/i;
 
 type ImageBlock = Anthropic.Beta.BetaImageBlockParam;
 type TextBlock = Anthropic.Beta.BetaTextBlockParam;
+
+/** What we look for: a WB card, a name from an Ozon / Market link, a photo or a typed name. */
+interface Source {
+  key: string;
+  /** «Wildberries», «Ozon», «Яндекс Маркет», «Фото», «Название». */
+  market: string;
+  name: string;
+  brand: string | null;
+  subject: string | null;
+  vendorCode: string | null;
+  articleHints: string[];
+  options: string[];
+  description: string | null;
+  /** Photo URLs to try in order (small first). */
+  photoUrls: string[];
+  /** A photo already downloaded (sent to the bot). */
+  photo?: ImageBlock | null;
+  priceRub: number | null;
+}
+
+const fromWb = (p: WbProduct): Source => ({
+  key: `wb:${p.nm}`,
+  market: 'Wildberries',
+  name: p.name,
+  brand: p.brand,
+  subject: p.subject,
+  vendorCode: p.vendorCode,
+  articleHints: p.articleHints,
+  options: p.options,
+  description: p.description,
+  photoUrls: [p.photoThumbUrl, p.photoUrl],
+  priceRub: p.priceRub,
+});
+
+const bare = (key: string, market: string, name: string, photo: ImageBlock | null = null): Source => ({
+  key,
+  market,
+  name,
+  brand: null,
+  subject: null,
+  vendorCode: null,
+  articleHints: [],
+  options: [],
+  description: null,
+  photoUrls: [],
+  photo,
+  priceRub: null,
+});
 
 interface Match {
   item: CatalogEngineItem;
@@ -52,6 +102,15 @@ const rub = (n: number) => `${new Intl.NumberFormat('ru-RU').format(Math.round(n
 /** Articles compare without spaces / dashes / case: «DD1391 100» = «dd1391-100». */
 const normArticle = (s: string) => s.toUpperCase().replace(/[\s\-_./]/g, '');
 
+/** The title hidden in an Ozon / Market URL: /product/krossovki-nike-dunk-1612218406/, /product--krossovki-nike/123. */
+function slugName(url: string): string | null {
+  const slug =
+    url.match(/ozon\.ru\/product\/([a-z0-9-]+?)-\d{5,}/i)?.[1] ??
+    url.match(/market\.yandex\.[a-z]+\/product--([a-z0-9-]+)/i)?.[1] ??
+    url.match(/market\.yandex\.[a-z]+\/card\/([a-z0-9-]+)/i)?.[1];
+  return slug ? slug.replace(/-/g, ' ').trim() : null;
+}
+
 /**
  * Test feature (owner only): a Wildberries link in the chat with the bot →
  * the same product on Poizon, or «нету». Exact match by the brand article
@@ -63,7 +122,7 @@ const normArticle = (s: string) => s.toUpperCase().replace(/[\s\-_./]/g, '');
 export class PriceMatchService {
   private readonly logger = new Logger(PriceMatchService.name);
   private readonly running = new Set<string>();
-  private readonly cache = new Map<number, { match: Match | null; at: number }>();
+  private readonly cache = new Map<string, { match: Match | null; at: number }>();
   private client: Anthropic | null = null;
 
   constructor(
@@ -75,11 +134,15 @@ export class PriceMatchService {
     @Inject(ChatCalcService) private readonly calc: ChatCalcService,
   ) {}
 
-  /** A message from the bot. Only the owner's messages with WB (or other RU marketplace) links are taken. */
+  /**
+   * A message from the bot (owner only): a WB / Ozon / Яндекс Маркет link,
+   * a photo (with an optional caption) or «найди <название>».
+   */
   async intake(input: {
     telegramId: string;
     chatId: string;
     text: string;
+    photoFileId?: string;
     username?: string;
     firstName?: string;
     lastName?: string;
@@ -87,7 +150,8 @@ export class PriceMatchService {
     const links = input.text.match(LINK_RE) ?? [];
     const wbLink = links.find((l) => wbArticleFromLink(l));
     const otherLink = links.find((l) => OTHER_RU_MARKETS.test(l));
-    if (!wbLink && !otherLink) return { handled: false };
+    const search = input.text.match(SEARCH_RE)?.[1]?.trim();
+    if (!wbLink && !otherLink && !input.photoFileId && !search) return { handled: false };
 
     const owner = await this.prisma.staffAccount.findFirst({
       where: { telegramId: input.telegramId, isOwner: true, isActive: true },
@@ -95,52 +159,97 @@ export class PriceMatchService {
     });
     if (!owner) return { handled: false };
 
-    if (!wbLink) {
-      await this.send(input.chatId, 'Пока проверяю только ссылки Wildberries.');
-      return { handled: true };
-    }
     if (this.running.has(input.chatId)) {
-      await this.send(input.chatId, 'Ещё ищу предыдущий товар — пришлите ссылку через минуту.');
+      await this.send(input.chatId, 'Ещё ищу предыдущий товар — пришлите через минуту.');
       return { handled: true };
     }
     this.running.add(input.chatId);
     await this.send(input.chatId, 'Ищу этот товар на Poizon… Обычно до минуты.');
-    void this.run(wbLink, input).finally(() => this.running.delete(input.chatId));
+    void this.run(input, { wbLink, otherLink, search }).finally(() => this.running.delete(input.chatId));
     return { handled: true };
   }
 
-  private async run(
-    link: string,
-    input: { telegramId: string; chatId: string; username?: string; firstName?: string; lastName?: string },
-  ): Promise<void> {
-    try {
-      const product = await this.wb.getProduct(link);
-      if (!product) {
-        await this.send(input.chatId, 'Не получилось открыть этот товар на Wildberries. Проверьте ссылку.');
-        return;
+  /** What to look for, from the message. Null = nothing usable (the reason is already sent). */
+  private async sourceOf(
+    input: { chatId: string; text: string; photoFileId?: string },
+    what: { wbLink?: string; otherLink?: string; search?: string },
+  ): Promise<Source | null> {
+    if (what.wbLink) {
+      const product = await this.wb.getProduct(what.wbLink);
+      if (!product) await this.send(input.chatId, 'Не получилось открыть этот товар на Wildberries. Проверьте ссылку.');
+      return product ? fromWb(product) : null;
+    }
+    const photo = input.photoFileId ? await this.telegramPhoto(input.photoFileId) : null;
+    if (input.photoFileId && !photo) {
+      await this.send(input.chatId, 'Не получилось скачать фото — пришлите ещё раз.');
+      return null;
+    }
+    if (what.otherLink) {
+      // Ozon / Market don't let the server open their pages (anti-bot), so the name comes from
+      // the link itself (the URL slug is the title in translit) and the «Поделиться» text.
+      const market = /ozon\./i.test(what.otherLink)
+        ? 'Ozon'
+        : /market\.yandex|ya\.cc/i.test(what.otherLink)
+          ? 'Яндекс Маркет'
+          : new URL(what.otherLink).hostname;
+      const full = await this.expand(what.otherLink);
+      const slug = slugName(full);
+      const shared = input.text.replace(LINK_RE, ' ').replace(/\s+/g, ' ').trim();
+      const name = [shared, slug].filter(Boolean).join(' / ');
+      if (!name && !photo) {
+        await this.send(
+          input.chatId,
+          `Из этой ссылки ${market} не видно названия. Пришлите ссылку вместе с текстом из «Поделиться» или скриншот товара.`,
+        );
+        return null;
       }
+      return bare(`${market}:${full}|${shared}|${input.photoFileId ?? ''}`, market, name || 'см. фото', photo);
+    }
+    if (photo) {
+      const caption = input.text.trim();
+      return bare(`photo:${input.photoFileId}`, 'Фото', caption || 'неизвестно — определи по фото', photo);
+    }
+    return what.search ? bare(`text:${what.search.toLowerCase()}`, 'Название', what.search) : null;
+  }
+
+  private async run(
+    input: {
+      telegramId: string;
+      chatId: string;
+      text: string;
+      photoFileId?: string;
+      username?: string;
+      firstName?: string;
+      lastName?: string;
+    },
+    what: { wbLink?: string; otherLink?: string; search?: string },
+  ): Promise<void> {
+    const link = what.wbLink ?? what.otherLink ?? (input.photoFileId ? 'photo' : `«${what.search}»`);
+    try {
+      const product = await this.sourceOf(input, what);
+      if (!product) return;
       const spend: Spend = { calls: [] };
-      const cached = this.cache.get(product.nm);
+      const cached = this.cache.get(product.key);
       const fromCache = Boolean(cached && Date.now() - cached.at < CACHE_MS);
       const match = fromCache ? cached!.match : await this.findOnPoizon(product, spend);
       const costLine = fromCache ? '<i>Проверка: из кэша (за сутки)</i>' : this.costLine(spend);
       this.logger.log(
-        `Price match WB ${product.nm}: ${match ? `${match.how} → spu ${match.item.spuId}` : 'none'}` +
+        `Price match ${product.key.slice(0, 80)}: ${match ? `${match.how} → spu ${match.item.spuId}` : 'none'}` +
           (fromCache ? ' (cache)' : ` · ${spend.calls.map((c) => `${c.model} ${c.input}/${c.output}`).join(', ') || 'no AI'} · $${spendUsd(spend).toFixed(5)}`),
       );
       if (!match && !this.anthropic()) {
         // Without the key only the article search ran — «нет» would be misleading.
         await this.send(
           input.chatId,
-          'По артикулу на Poizon не нашёл, а сверка по фото выключена: на сервере нет ключа ANTHROPIC_API_KEY.',
+          'По артикулу на Poizon не нашёл, а сверка нейросетью выключена: на сервере нет ключа ANTHROPIC_API_KEY.',
         );
         return;
       }
-      if (!fromCache && (match || spend.calls.length > 0)) this.cache.set(product.nm, { match, at: Date.now() });
+      if (!fromCache && (match || spend.calls.length > 0)) this.cache.set(product.key, { match, at: Date.now() });
       if (!match) {
         await this.send(
           input.chatId,
-          `На Poizon такого товара нет.\n\n<i>WB: ${esc(product.name)}</i>${costLine ? `\n${costLine}` : ''}`,
+          `На Poizon такого товара нет.\n\n<i>${esc(product.market)}: ${esc(product.name)}</i>${costLine ? `\n${costLine}` : ''}`,
         );
         return;
       }
@@ -171,7 +280,7 @@ export class PriceMatchService {
     return `<i>Проверка: ${models} · ${fmt(input)} / ${fmt(output)} токенов · ≈ $${spendUsd(spend).toFixed(4)}</i>`;
   }
 
-  private async findOnPoizon(product: WbProduct, spend: Spend): Promise<Match | null> {
+  private async findOnPoizon(product: Source, spend: Spend): Promise<Match | null> {
     const seen = new Map<string, CatalogEngineItem>();
     const remember = (items: CatalogEngineItem[]) => items.forEach((i) => seen.set(i.spuId, i));
 
@@ -189,7 +298,8 @@ export class PriceMatchService {
       this.logger.warn('ANTHROPIC_API_KEY is not set — price match by photo is off');
       return null;
     }
-    const wbPhoto = (await this.image(product.photoThumbUrl)) ?? (await this.image(product.photoUrl));
+    let wbPhoto: ImageBlock | null = product.photo ?? null;
+    for (const url of product.photoUrls) wbPhoto ??= await this.image(url);
     const query = await this.buildQuery(client, product, wbPhoto, spend);
     if (!query) return null;
     remember((await this.engine.search(query).catch(() => [] as CatalogEngineItem[])).slice(0, MAX_CANDIDATES));
@@ -199,7 +309,7 @@ export class PriceMatchService {
     return this.pickSame(client, product, wbPhoto, candidates, spend);
   }
 
-  private articleCandidates(product: WbProduct): string[] {
+  private articleCandidates(product: Source): string[] {
     const fromName = product.name.match(/\b[A-Z]{1,4}\d{3,6}[- ]?\d{0,4}\b/g) ?? [];
     const all = [...product.articleHints, ...fromName, product.vendorCode ?? ''];
     const unique: string[] = [];
@@ -214,7 +324,7 @@ export class PriceMatchService {
 
   private async buildQuery(
     client: Anthropic,
-    product: WbProduct,
+    product: Source,
     photo: ImageBlock | null,
     spend: Spend,
   ): Promise<string | null> {
@@ -227,7 +337,8 @@ export class PriceMatchService {
         {
           type: 'text',
           text: [
-            'A product card from the Russian marketplace Wildberries is below (and its main photo above, if present).',
+            `A product from ${product.market} (a Russian marketplace, a photo the user sent, or a typed name) is below,`,
+            'and its photo above, if present. With only a photo, identify the brand and model from it (logo, design).',
             'Write the search query that finds exactly this product on Poizon (Dewu), a Chinese marketplace for branded',
             'sneakers, clothing, bags, accessories and electronics. Poizon search works best with the brand and model name',
             'in English (e.g. "Nike Dunk Low Panda", "New Balance 530", "The North Face Nuptse 1996"), at most 6 words.',
@@ -250,13 +361,20 @@ export class PriceMatchService {
 
   private async pickSame(
     client: Anthropic,
-    product: WbProduct,
+    product: Source,
     wbPhoto: ImageBlock | null,
     candidates: CatalogEngineItem[],
     spend: Spend,
   ): Promise<Match | null> {
     const content: Array<ImageBlock | TextBlock> = [
-      { type: 'text', text: `Product A — from Wildberries:\n${this.cardText(product)}` },
+      {
+        type: 'text',
+        text:
+          `Product A — from ${product.market}:\n${this.cardText(product)}` +
+          (wbPhoto
+            ? ''
+            : '\nThere is no photo of product A: judge by its name; confidence "high" only if the name states brand, model and colorway.'),
+      },
       ...(wbPhoto ? [wbPhoto] : []),
     ];
     const images = await Promise.all(candidates.map((c) => this.image(this.thumb(c.image))));
@@ -312,7 +430,7 @@ export class PriceMatchService {
     }
   }
 
-  private cardText(product: WbProduct): string {
+  private cardText(product: Source): string {
     return [
       `Name: ${product.name}`,
       product.brand ? `Brand: ${product.brand}` : null,
@@ -381,7 +499,7 @@ export class PriceMatchService {
     }
   }
 
-  private async describe(product: WbProduct, match: Match): Promise<string> {
+  private async describe(product: Source, match: Match): Promise<string> {
     const settings = await this.settings.getCurrentSettings();
     const ours =
       match.item.priceCny != null
@@ -395,7 +513,11 @@ export class PriceMatchService {
       ours != null
         ? `Poizon: от ¥${match.item.priceCny} ≈ <b>${rub(ours)}</b> за товар с комиссией (без доставки и пошлины)`
         : 'Poizon: цену покажет расчёт ниже',
-      product.priceRub != null ? `Wildberries: <b>${rub(product.priceRub)}</b>` : 'Wildberries: цену не удалось прочитать',
+      product.priceRub != null
+        ? `${esc(product.market)}: <b>${rub(product.priceRub)}</b>`
+        : product.market === 'Wildberries'
+          ? 'Wildberries: цену не удалось прочитать'
+          : null,
       ours != null && product.priceRub != null
         ? ours < product.priceRub
           ? `Дешевле на ${rub(product.priceRub - ours)} (до доставки)`
@@ -404,8 +526,8 @@ export class PriceMatchService {
       '',
       match.how === 'article'
         ? 'Совпадение: по артикулу'
-        : `Совпадение: по фото и описанию${match.note ? ` — ${esc(match.note)}` : ''}`,
-      `<i>WB: ${esc(product.name)}</i>`,
+        : `Совпадение: ${product.photo || product.photoUrls.length ? 'по фото и описанию' : 'по названию'}${match.note ? ` — ${esc(match.note)}` : ''}`,
+      `<i>${esc(product.market)}: ${esc(product.name)}</i>`,
     ];
     return lines.filter((l) => l !== null).join('\n');
   }
@@ -415,6 +537,34 @@ export class PriceMatchService {
     if (!process.env.ANTHROPIC_API_KEY) return null;
     this.client = new Anthropic();
     return this.client;
+  }
+
+  /** Short links (ozon.ru/t/…, ya.cc/…) → the full product URL (just reads the redirect). */
+  private async expand(link: string): Promise<string> {
+    if (!/ozon\.ru\/t\/|ya\.cc\//i.test(link)) return link;
+    try {
+      const res = await fetch(link, { redirect: 'manual', signal: AbortSignal.timeout(8_000) });
+      await res.body?.cancel();
+      return res.headers.get('location') ?? link;
+    } catch {
+      return link;
+    }
+  }
+
+  /** A photo sent to the bot (largest size) as an inline image. */
+  private async telegramPhoto(fileId: string): Promise<ImageBlock | null> {
+    const token = this.config.get<string>('telegram.botToken');
+    if (!token) return null;
+    try {
+      const res = await fetch(`https://api.telegram.org/bot${token}/getFile?file_id=${encodeURIComponent(fileId)}`, {
+        signal: AbortSignal.timeout(10_000),
+      });
+      const body = (await res.json()) as { ok?: boolean; result?: { file_path?: string } };
+      const path = body.ok ? body.result?.file_path : undefined;
+      return path ? this.image(`https://api.telegram.org/file/bot${token}/${path}`) : null;
+    } catch {
+      return null;
+    }
   }
 
   private async send(chatId: string, html: string): Promise<void> {

@@ -35,6 +35,10 @@ async function bootstrap() {
     if (await forwardMarketplaceLinks(ctx)) return;
     await forwardProductLinks(ctx);
   });
+  // The owner's photo → «find this on Poizon» (test); nobody else's photos are handled.
+  bot.on('photo', async (ctx) => {
+    await forwardMarketplaceLinks(ctx);
+  });
 
   bot.catch((error, ctx) => {
     logger.error('Unhandled bot error', {

@@ -433,6 +433,7 @@ export class ApiService {
     telegramId: string;
     chatId: string;
     text: string;
+    photoFileId?: string;
     username?: string;
     firstName?: string;
     lastName?: string;
