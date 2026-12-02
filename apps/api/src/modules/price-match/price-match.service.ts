@@ -96,6 +96,14 @@ export class PriceMatchService {
         return;
       }
       const match = await this.findOnPoizon(product);
+      if (!match && !this.anthropic()) {
+        // Without the key only the article search ran — «нет» would be misleading.
+        await this.send(
+          input.chatId,
+          'По артикулу на Poizon не нашёл, а сверка по фото выключена: на сервере нет ключа ANTHROPIC_API_KEY.',
+        );
+        return;
+      }
       if (!match) {
         await this.send(input.chatId, `На Poizon такого товара нет.\n\n<i>WB: ${esc(product.name)}</i>`);
         return;
