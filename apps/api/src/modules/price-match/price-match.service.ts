@@ -272,7 +272,8 @@ export class PriceMatchService {
         'Size does not matter. A different colorway, a different model of the same line, or a similar-looking item from',
         'another brand is NOT the same. If none is clearly the same, answer index null.',
         'confidence "high" only when brand, model and colorway all clearly match.',
-        'reason: one short sentence in Russian.',
+        'reason: one short sentence in Russian for the shop owner about what matches or differs (brand, model,',
+        'colorway). Do not mention «product A», «candidate» or numbers — name the things themselves.',
       ].join('\n'),
     });
 

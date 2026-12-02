@@ -24,6 +24,22 @@ interface WidgetQueryUpdate {
  * update and handed to the api, which refreshes the card and answers.
  */
 export const widgetQueryMiddleware: MiddlewareFn<BotContext> = async (ctx, next) => {
+  // Buttons of the text «Расчёт» (sent instead of the widget when Telegram refuses widgets).
+  const callback = ctx.callbackQuery;
+  if (callback && 'data' in callback && callback.data.startsWith('cc:') && callback.message) {
+    await ctx.answerCbQuery().catch(() => undefined);
+    try {
+      await apiService.calcButton({
+        chatId: String(callback.message.chat.id),
+        messageId: callback.message.message_id,
+        data: callback.data.slice(3),
+      });
+    } catch (error) {
+      logger.warn('Calc button forwarding failed', { error: error instanceof Error ? error.message : String(error) });
+    }
+    return;
+  }
+
   const query = (ctx.update as WidgetQueryUpdate).widget_query;
   if (!query) {
     await next();

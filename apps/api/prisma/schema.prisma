@@ -730,6 +730,8 @@ model ChatCalc {
   addressId   String?  @map("address_id") @db.Uuid
   orderId     String?  @map("order_id") @db.Uuid
   widgetState String?  @map("widget_state") @db.Text
+  /// true = a plain message with inline buttons (Telegram refused the widget)
+  textMode    Boolean  @default(false) @map("text_mode")
   createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
 

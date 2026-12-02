@@ -53,6 +53,15 @@ const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 const usd = (value: number) => `$${value.toFixed(2)}`;
 const usdShort = (value: number) => `$${Math.round(value)}`;
 const rub = (value: number) => `${new Intl.NumberFormat('ru-RU').format(Math.round(value))} ₽`;
+const esc = (value: string) => value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+const MINI_APP = 'https://t.me/lh_poizonbot?startapp=';
+
+type Button = { text: string; callback_data: string } | { text: string; url: string };
+/** Inline button of the text card: `cc:<the same action the widget sends>`. */
+const act = (text: string, data: string): Button => ({ text, callback_data: `cc:${data}` });
+const app = (text: string, param: string): Button => ({ text, url: `${MINI_APP}${param}` });
+/** Telegram refused the widget (disabled for the bot / the chat) — the card goes as plain text. */
+const WIDGET_REFUSED = /WIDGET|method not found|Not Found/i;
 
 /** Poizon/Dewu links in a message (deduplicated, in order). */
 export function extractProductLinks(text: string): string[] {
@@ -138,6 +147,22 @@ export class ChatCalcService {
       await this.render(calcId, { resend: true });
     });
     void this.process(calcId);
+    return { handled: true };
+  }
+
+  /** A tap on the text card's inline button (`cc:<action>`). False = not a calculation message. */
+  async handleButton(input: { chatId: string; messageId: number; data: string }): Promise<{ handled: boolean }> {
+    const calc = await this.prisma.chatCalc.findFirst({
+      where: { chatId: input.chatId, messageId: input.messageId, textMode: true },
+    });
+    if (!calc) return { handled: false };
+    if (input.data !== '-') {
+      try {
+        await this.withLock(calc.id, () => this.apply(calc.id, input.data));
+      } catch (error) {
+        this.logger.warn(`Calc ${calc.id} button «${input.data}» failed: ${errorText(error)}`);
+      }
+    }
     return { handled: true };
   }
 
@@ -461,6 +486,7 @@ export class ChatCalcService {
   /** Sends the card (or a new one at the bottom) / updates it. */
   private async render(calcId: string, options: { resend?: boolean } = {}): Promise<void> {
     const calc = await this.prisma.chatCalc.findUniqueOrThrow({ where: { id: calcId } });
+    if (calc.textMode) return this.renderText(calc, options);
     const data = JSON.stringify(await this.state(calc));
     if (calc.messageId && !options.resend) {
       if (calc.widgetState === data) return;
@@ -476,13 +502,170 @@ export class ChatCalcService {
     if (calc.messageId) {
       await this.call('deleteMessage', { chat_id: calc.chatId, message_id: calc.messageId }).catch(() => undefined);
     }
-    const message = (await this.call('sendWidget', {
-      chat_id: calc.chatId,
-      html: CALC_CARD_HTML,
-      chat_data: data,
-      allow_queries: true,
-    })) as { message_id: number };
+    let message: { message_id: number };
+    try {
+      message = (await this.call('sendWidget', {
+        chat_id: calc.chatId,
+        html: CALC_CARD_HTML,
+        chat_data: data,
+        allow_queries: true,
+      })) as { message_id: number };
+    } catch (error) {
+      if (!WIDGET_REFUSED.test(errorText(error))) throw error;
+      this.logger.warn(`Calc ${calcId}: widget refused (${errorText(error)}) — plain message with buttons`);
+      const text = await this.prisma.chatCalc.update({
+        where: { id: calcId },
+        data: { textMode: true, messageId: null, widgetState: null },
+      });
+      return this.renderText(text, { resend: true });
+    }
     await this.prisma.chatCalc.update({ where: { id: calcId }, data: { messageId: message.message_id, widgetState: data } });
+  }
+
+  /** The card as a plain message with inline buttons (same actions as the widget). */
+  private async renderText(calc: ChatCalc, options: { resend?: boolean }): Promise<void> {
+    const { text, keyboard } = await this.textView(calc);
+    const fingerprint = JSON.stringify({ text, keyboard });
+    const body = {
+      text,
+      parse_mode: 'HTML',
+      link_preview_options: { is_disabled: true },
+      reply_markup: { inline_keyboard: keyboard },
+    };
+    if (calc.messageId && !options.resend) {
+      if (calc.widgetState === fingerprint) return;
+      try {
+        await this.call('editMessageText', { chat_id: calc.chatId, message_id: calc.messageId, ...body });
+        await this.prisma.chatCalc.update({ where: { id: calc.id }, data: { widgetState: fingerprint } });
+        return;
+      } catch (error) {
+        if (/message is not modified/i.test(errorText(error))) return;
+        if (!/not found|MESSAGE_ID_INVALID|can't be edited/i.test(errorText(error))) throw error;
+      }
+    }
+    if (calc.messageId) {
+      await this.call('deleteMessage', { chat_id: calc.chatId, message_id: calc.messageId }).catch(() => undefined);
+    }
+    const message = (await this.call('sendMessage', { chat_id: calc.chatId, ...body })) as { message_id: number };
+    await this.prisma.chatCalc.update({
+      where: { id: calc.id },
+      data: { messageId: message.message_id, widgetState: fingerprint },
+    });
+  }
+
+  /** Text + inline keyboard of the card: every line, totals, and the buttons of the current screen. */
+  private async textView(calc: ChatCalc): Promise<{ text: string; keyboard: Button[][] }> {
+    if (calc.status === 'cart') {
+      return { text: '<b>Расчёт</b>\nВсё отправлено в корзину.', keyboard: [[app('Открыть корзину', 'cart')]] };
+    }
+    if (calc.status === 'ordered' && calc.orderId) {
+      const order = await this.prisma.order.findUnique({ where: { id: calc.orderId }, select: { orderNumber: true } });
+      return {
+        text: `<b>Расчёт</b>\nЗаказ ${esc(order?.orderNumber ?? '')} оформлен — оплатить его можно в приложении.`,
+        keyboard: [[app('Открыть заказ', `o_${calc.orderId}`)]],
+      };
+    }
+    if (calc.status !== 'open') {
+      return { text: '<b>Расчёт закрыт</b>\nПришлите новые ссылки — начну новый расчёт.', keyboard: [] };
+    }
+
+    const lines = this.linesOf(calc);
+    const p = await this.pricingFor(calc.userId, calc.addressId);
+    let goods = 0;
+    let delivery = 0;
+    let duty = 0;
+    let missing = 0;
+    let waiting = 0;
+    let failed = 0;
+    const rows = lines.map((l, i) => {
+      const title = `${i + 1}. ${esc(l.title ?? 'Ссылка Poizon')}`;
+      if (l.st === 'wait') {
+        waiting++;
+        return `${title}\n      <i>считаю…</i>`;
+      }
+      if (l.st === 'err') {
+        failed++;
+        return `${title}\n      <i>${esc(l.err ?? 'ошибка')}</i>`;
+      }
+      const sku = l.skus?.find((s) => s.id === l.sku);
+      if (!sku) {
+        missing++;
+        const min = Math.min(...(l.skus ?? []).map((s) => s.y));
+        const cheapest = (l.skus ?? []).find((s) => s.y === min);
+        return `${title}\n      размер не выбран · от ${usdShort(this.price(l, min, p, cheapest?.s).usd)}`;
+      }
+      const unit = this.price(l, sku.y, p, sku.s);
+      goods += unit.usd * l.qty;
+      delivery += unit.delivery * l.qty;
+      duty += unit.duty * l.qty;
+      return `${title}\n      ${esc(sku.s)}${l.qty > 1 ? ` · ${l.qty} шт.` : ''} · <b>${usd(unit.usd * l.qty)}</b>`;
+    });
+    const ready = waiting === 0 && missing === 0 && lines.some((l) => l.st === 'ok');
+    const status =
+      calc.notice ??
+      (waiting
+        ? `Считаю: осталось ${waiting}…`
+        : missing
+          ? 'Нажмите на позицию и выберите размер'
+          : failed
+            ? `Не удалось посчитать: ${failed}`
+            : 'Всё готово — можно оформлять');
+
+    const text = [`<b>Расчёт</b> · ${lines.length} поз.`, '', ...rows];
+    if (goods > 0) {
+      text.push('', `Товары: <b>${usd(goods)}</b>`, `Доставка до ${esc(p.city)}: ≈ ${rub(delivery)}`);
+      if (duty > 0) text.push(`Пошлина: ${rub(duty)}`);
+    }
+    text.push('', `<i>${esc(status)}</i>`);
+
+    const keyboard: Button[][] = [];
+    if (calc.mode === 'address') {
+      const addresses = await this.addressesOf(calc.userId);
+      text.push('', '<b>Куда доставить?</b>');
+      addresses.forEach((a, k) => {
+        const label = `${a.id === calc.addressId ? '✓ ' : ''}${a.fullName} — ${a.cdekAddress.replace(/\s*\([A-Za-z0-9_-]+\)\s*$/, '')}`;
+        keyboard.push([act(label.slice(0, 64), `A${k}`)]);
+      });
+      keyboard.push([act('‹ Назад', 'b'), act('Оформить заказ', 'O')]);
+      return { text: text.join('\n'), keyboard };
+    }
+
+    const open = calc.expanded !== null ? lines[calc.expanded] : undefined;
+    if (open && calc.expanded !== null) {
+      const i = calc.expanded;
+      text.push('', `<b>Позиция ${i + 1}</b>${open.st === 'ok' ? ' — выберите размер:' : ''}`);
+      if (open.st === 'ok' && open.skus) {
+        const sizes = open.skus.slice(0, 60).map((s, k) =>
+          act(`${s.id === open.sku ? '✓ ' : ''}${s.s} · ${usdShort(this.price(open, s.y, p, s.s).usd)}`, `s${i}.${k}`),
+        );
+        for (let k = 0; k < sizes.length; k += 3) keyboard.push(sizes.slice(k, k + 3));
+        keyboard.push([act('−', `q${i}-`), act(`${open.qty} шт.`, '-'), act('+', `q${i}+`)]);
+        keyboard.push([act('+ ещё размер', `a${i}`), act('Удалить', `x${i}`)]);
+        keyboard.push([...(open.spu ? [app('Товар ↗', `p_${open.spu}`)] : []), act('‹ К списку', `e${i}`)]);
+      } else {
+        keyboard.push([act('Удалить', `x${i}`), act('‹ К списку', `e${i}`)]);
+      }
+      return { text: text.join('\n'), keyboard };
+    }
+
+    const pages = Math.max(1, Math.ceil(lines.length / PAGE));
+    const page = Math.min(calc.page, pages - 1);
+    lines.slice(page * PAGE, page * PAGE + PAGE).forEach((l, n) => {
+      const i = page * PAGE + n;
+      const size = l.skus?.find((s) => s.id === l.sku)?.s;
+      const hint = l.st === 'ok' ? (size ? ` · ${size}` : ' · выбрать размер') : '';
+      keyboard.push([act(`${i + 1}. ${(l.title ?? 'Ссылка').slice(0, 26)}${hint}`, `e${i}`), act('✕', `x${i}`)]);
+    });
+    if (pages > 1) {
+      keyboard.push([
+        act('‹', page > 0 ? `p${page - 1}` : '-'),
+        act(`${page + 1} / ${pages}`, '-'),
+        act('›', page < pages - 1 ? `p${page + 1}` : '-'),
+      ]);
+    }
+    if (ready) keyboard.push([act('В корзину', 'c'), act('Оформить', 'o')]);
+    keyboard.push([act('Закрыть расчёт', 'n')]);
+    return { text: text.join('\n'), keyboard };
   }
 
   /** «В корзину»: every line with a size goes to the mini app cart. */

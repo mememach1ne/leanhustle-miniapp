@@ -38,6 +38,18 @@ export class MenuDto {
   @IsOptional() @IsString() @MaxLength(16) languageCode?: string;
 }
 
+export class CalcButtonDto {
+  @Matches(/^-?\d{1,20}$/)
+  chatId!: string;
+
+  @IsInt()
+  messageId!: number;
+
+  @IsString()
+  @Length(1, 32)
+  data!: string;
+}
+
 export class WidgetQueryDto {
   @IsString()
   @Length(1, 128)
@@ -80,6 +92,13 @@ export class ChatCalcInternalController {
   @HttpCode(200)
   links(@Body() dto: ChatLinksDto): Promise<{ handled: boolean }> {
     return this.calc.intake(dto);
+  }
+
+  /** A tap on an inline button of the text «Расчёт» (when Telegram refuses widgets). */
+  @Post('chat-calc-internal/button')
+  @HttpCode(200)
+  button(@Body() dto: CalcButtonDto): Promise<{ handled: boolean }> {
+    return this.calc.handleButton(dto);
   }
 
   /** A tap / background query from a card: calculation card or order card. */

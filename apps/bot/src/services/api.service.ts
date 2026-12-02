@@ -445,6 +445,14 @@ export class ApiService {
   }
 
   /** A query from a live order card — the api refreshes the card and answers it. */
+  async calcButton(payload: { chatId: string; messageId: number; data: string }): Promise<{ handled: boolean }> {
+    const response = await this.http.post<{ handled: boolean }>('/chat-calc-internal/button', payload, {
+      headers: { 'x-internal-bot-token': botEnv.internalApiToken },
+      timeout: 30000,
+    });
+    return response.data;
+  }
+
   async widgetQuery(payload: {
     id: string;
     fromId: string;
