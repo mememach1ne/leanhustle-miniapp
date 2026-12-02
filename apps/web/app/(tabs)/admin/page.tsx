@@ -9,7 +9,7 @@ import type {
   StaffOrderListItemDto,
   UpdateBusinessSettingsRequest,
 } from '@lean-poizon/shared';
-import { ORDER_STATUS_LABELS, OrderStatus } from '@lean-poizon/shared';
+import { ORDER_MARKETPLACE_TITLE, ORDER_STATUS_LABELS, OrderStatus } from '@lean-poizon/shared';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useState } from 'react';
@@ -330,7 +330,14 @@ function AdminOrdersTable({
                 onClick={() => router.push(`/admin/orders/${order.id}`)}
                 className="cursor-pointer border-t border-white/5 transition hover:bg-white/[0.04]"
               >
-                <td className="px-4 py-3 font-semibold text-white">{order.orderNumber}</td>
+                <td className="px-4 py-3 font-semibold text-white">
+                  {order.orderNumber}
+                  {order.marketplace && order.marketplace !== 'poizon' ? (
+                    <span className="ml-1.5 text-xs font-normal text-white/50">
+                      {ORDER_MARKETPLACE_TITLE[order.marketplace]}
+                    </span>
+                  ) : null}
+                </td>
                 <td className="px-4 py-3 text-white/80">
                   {order.user.username ? `@${order.user.username}` : order.user.firstName}
                 </td>
@@ -368,7 +375,14 @@ function AdminOrderCard({ order }: { order: StaffOrderListItemDto }) {
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0 flex-1">
             <div className="flex items-center gap-2">
-              <span className="text-sm font-bold text-white">{order.orderNumber}</span>
+              <span className="text-sm font-bold text-white">
+                {order.orderNumber}
+                {order.marketplace && order.marketplace !== 'poizon' ? (
+                  <span className="ml-1.5 text-xs font-normal text-white/50">
+                    {ORDER_MARKETPLACE_TITLE[order.marketplace]}
+                  </span>
+                ) : null}
+              </span>
               <span className={`shrink-0 rounded-full border px-2 py-0.5 text-[10px] font-semibold ${statusColor}`}>
                 {statusLabel}
               </span>

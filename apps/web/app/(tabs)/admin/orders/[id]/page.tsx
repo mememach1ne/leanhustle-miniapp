@@ -1,7 +1,7 @@
 'use client';
 
 import type { StaffOrderDetailsDto } from '@lean-poizon/shared';
-import { ORDER_STATUS_LABELS, OrderStatus } from '@lean-poizon/shared';
+import { ORDER_MARKETPLACE_TITLE, ORDER_STATUS_LABELS, OrderStatus } from '@lean-poizon/shared';
 import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
@@ -249,7 +249,12 @@ export default function AdminOrderDetailPage() {
       <SectionCard>
         <div className="flex items-start justify-between">
           <div>
-            <h2 className="text-lg font-bold text-white">{order.orderNumber}</h2>
+            <h2 className="text-lg font-bold text-white">
+              {order.orderNumber}
+              <span className="ml-2 text-sm font-normal text-white/50">
+                {ORDER_MARKETPLACE_TITLE[order.marketplace ?? 'poizon']}
+              </span>
+            </h2>
             <p className="mt-1 text-xs text-white/50">
               {new Date(order.createdAt).toLocaleString('ru-RU')}
             </p>

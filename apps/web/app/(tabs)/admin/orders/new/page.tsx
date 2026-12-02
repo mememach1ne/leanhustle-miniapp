@@ -1,16 +1,20 @@
 'use client';
 
-import type {
-  DeliveryAddressDto,
-  DewuProductSku,
-  DewuResolvedProduct,
-  ManualOrderClientLookupResponse,
+import {
+  type DeliveryAddressDto,
+  type DewuProductSku,
+  type DewuResolvedProduct,
+  type ManualOrderClientLookupResponse,
+  ORDER_MARKETPLACE_TITLE,
+  ORDER_MARKETPLACES,
+  type OrderMarketplace,
 } from '@lean-poizon/shared';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useMemo, useState } from 'react';
 
 import { FeedbackMessage } from '../../../../../components/ui/feedback-message';
+import { MarketplaceLogo } from '../../../../../components/ui/marketplace-logo';
 import { PageSection } from '../../../../../components/ui/page-section';
 import {
   type PickedPoint,
@@ -39,10 +43,12 @@ interface DraftItem {
   manual: boolean;
   manualTitle: string;
   manualSize: string;
+  /** Photo URL for a hand-typed item (shown to the client in the order). */
+  manualImage?: string;
 }
 
 let nextKey = 1;
-const emptyItem = (): DraftItem => ({
+const emptyItem = (manual = false): DraftItem => ({
   key: nextKey++,
   link: '',
   product: null,
@@ -52,9 +58,10 @@ const emptyItem = (): DraftItem => ({
   price: '',
   quantity: '1',
   chinaTrack: '',
-  manual: false,
+  manual,
   manualTitle: '',
   manualSize: '',
+  manualImage: '',
 });
 
 /** The whole form is kept in the browser for a day, so a reload or a deploy doesn't lose it. */
@@ -78,6 +85,7 @@ interface OrderDraft {
   payByLink: boolean;
   ownerPaysDelivery?: boolean;
   express?: boolean;
+  marketplace?: OrderMarketplace;
 }
 
 const readDraft = (): OrderDraft | null => {
@@ -114,6 +122,10 @@ export default function AdminCreateOrderPage() {
 
   // Items
   const [items, setItems] = useState<DraftItem[]>([emptyItem()]);
+  /** Only Poizon links are found by the engine; other marketplaces are typed by hand. */
+  const [marketplace, setMarketplace] = useState<OrderMarketplace>('poizon');
+  const isPoizon = marketplace === 'poizon';
+  const marketplaceTitle = ORDER_MARKETPLACE_TITLE[marketplace];
 
   // Delivery (new recipient / pickup point)
   const [recipientName, setRecipientName] = useState('');
@@ -149,6 +161,7 @@ export default function AdminCreateOrderPage() {
         manual: Boolean(item.manual),
         manualTitle: item.manualTitle ?? '',
         manualSize: item.manualSize ?? '',
+        manualImage: item.manualImage ?? '',
       }));
       nextKey = Math.max(nextKey, ...restoredItems.map((item) => item.key + 1));
       setUsername(draft.username);
@@ -164,6 +177,7 @@ export default function AdminCreateOrderPage() {
       setInsurance(draft.insurance);
       setOwnerPaysDelivery(Boolean(draft.ownerPaysDelivery));
       setExpress(Boolean(draft.express));
+      setMarketplace(draft.marketplace ?? 'poizon');
       setAlreadyPaid(draft.alreadyPaid);
       setPayByLink(draft.payByLink);
       setDraftRestoredAt(draft.savedAt);
@@ -191,6 +205,7 @@ export default function AdminCreateOrderPage() {
         payByLink,
         ownerPaysDelivery,
         express,
+        marketplace,
       };
       try {
         localStorage.setItem(DRAFT_KEY, JSON.stringify(draft));
@@ -216,6 +231,7 @@ export default function AdminCreateOrderPage() {
     payByLink,
     ownerPaysDelivery,
     express,
+    marketplace,
   ]);
 
   const resetForm = () => {
@@ -224,6 +240,7 @@ export default function AdminCreateOrderPage() {
     setLookup(null);
     setAddressId('new');
     setItems([emptyItem()]);
+    setMarketplace('poizon');
     setRecipientName('');
     setRecipientPhone('+7');
     setPoint(null);
@@ -313,6 +330,8 @@ export default function AdminCreateOrderPage() {
         if (!item.manualTitle.trim()) return `${n}укажите название товара.`;
         if (!item.manualSize.trim()) return `${n}укажите размер.`;
         if (!item.link.trim()) return `${n}вставьте ссылку на товар.`;
+        if (item.manualImage?.trim() && !/^https:\/\/\S+$/i.test(item.manualImage.trim()))
+          return `${n}ссылка на фото должна начинаться с https://`;
       } else {
         if (!item.product) return `${n}найдите товар по ссылке или введите его вручную.`;
         if (!item.sku) return `${n}выберите размер.`;
@@ -347,7 +366,7 @@ export default function AdminCreateOrderPage() {
           dwSpuId: 'manual',
           productTitle: item.manualTitle.trim(),
           titleCn: undefined as string | undefined,
-          productImage: undefined as string | undefined,
+          productImage: item.manualImage?.trim() || undefined,
           categoryL1: undefined as string | undefined,
           categoryL2: undefined as string | undefined,
           categoryL3: undefined as string | undefined,
@@ -406,6 +425,7 @@ export default function AdminCreateOrderPage() {
             ? (lookup.client.username ?? username.trim().replace(/^@+/, ''))
             : undefined,
           claimByLink: !lookup,
+          marketplace,
           items: list.map((item) => ({
             dewuLink: item.link,
             productTitle: item.productTitle,
@@ -591,6 +611,34 @@ export default function AdminCreateOrderPage() {
       {/* 2. Items */}
       <SectionCard>
         <h3 className="mb-3 text-sm font-semibold text-white">Товары</h3>
+        <p className="mb-1.5 text-[11px] text-white/50">Маркетплейс — клиент увидит его в заказе</p>
+        <div className="mb-3 flex flex-wrap gap-2">
+          {ORDER_MARKETPLACES.map((option) => (
+            <button
+              key={option}
+              type="button"
+              onClick={() => {
+                setMarketplace(option);
+                // Other marketplaces have no engine: every item is typed by hand.
+                if (option !== 'poizon') {
+                  setItems((prev) =>
+                    prev.map((item) =>
+                      item.product ? { ...item, manual: true, manualTitle: item.manualTitle || item.product.title, product: null, sku: null } : { ...item, manual: true },
+                    ),
+                  );
+                }
+              }}
+              className={`flex items-center gap-1.5 rounded-xl px-2.5 py-1.5 text-xs font-semibold ${
+                marketplace === option
+                  ? 'bg-[var(--accent)] text-black'
+                  : 'bg-white/10 text-white/80'
+              }`}
+            >
+              <MarketplaceLogo marketplace={option} className="h-4 w-4" />
+              {ORDER_MARKETPLACE_TITLE[option]}
+            </button>
+          ))}
+        </div>
         <div className="space-y-3">
           {items.map((item, index) => (
             <div
@@ -615,17 +663,21 @@ export default function AdminCreateOrderPage() {
                   type="text"
                   value={item.link}
                   onChange={(e) => patch(item.key, { link: e.target.value })}
-                  placeholder="Ссылка Poizon: https://dw4.co/t/A/..."
+                  placeholder={
+                    isPoizon ? 'Ссылка Poizon: https://dw4.co/t/A/...' : `Ссылка на товар ${marketplaceTitle}`
+                  }
                   className={inputClass}
                 />
-                <button
-                  type="button"
-                  onClick={() => resolve(item)}
-                  disabled={item.resolving || !item.link.trim()}
-                  className="shrink-0 rounded-xl bg-white/10 px-3 py-2 text-xs font-semibold text-white disabled:opacity-50"
-                >
-                  {item.resolving ? 'Загружаем…' : 'Найти'}
-                </button>
+                {isPoizon ? (
+                  <button
+                    type="button"
+                    onClick={() => resolve(item)}
+                    disabled={item.resolving || !item.link.trim()}
+                    className="shrink-0 rounded-xl bg-white/10 px-3 py-2 text-xs font-semibold text-white disabled:opacity-50"
+                  >
+                    {item.resolving ? 'Загружаем…' : 'Найти'}
+                  </button>
+                ) : null}
               </div>
               {item.resolving ? (
                 <p className="text-[11px] text-white/40">Обычно это занимает 10–20 секунд.</p>
@@ -660,15 +712,19 @@ export default function AdminCreateOrderPage() {
                 <div className="space-y-2 rounded-xl border border-amber-300/20 bg-amber-400/5 p-3">
                   <div className="flex items-center justify-between">
                     <p className="text-[11px] text-amber-100">
-                      Ручной ввод: название, размер и цена из приложения Poizon.
+                      {isPoizon
+                        ? 'Ручной ввод: название, размер и цена из приложения Poizon.'
+                        : `Товар ${marketplaceTitle}: название, размер, цена в юанях и фото.`}
                     </p>
-                    <button
-                      type="button"
-                      onClick={() => patch(item.key, { manual: false })}
-                      className="text-[11px] text-white/50"
-                    >
-                      отмена
-                    </button>
+                    {isPoizon ? (
+                      <button
+                        type="button"
+                        onClick={() => patch(item.key, { manual: false })}
+                        className="text-[11px] text-white/50"
+                      >
+                        отмена
+                      </button>
+                    ) : null}
                   </div>
                   <input
                     type="text"
@@ -684,6 +740,23 @@ export default function AdminCreateOrderPage() {
                     placeholder="Размер, например 42 или M"
                     className={inputClass}
                   />
+                  <div className="flex gap-2">
+                    {item.manualImage?.trim() ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img
+                        src={item.manualImage.trim()}
+                        alt=""
+                        className="h-10 w-10 shrink-0 rounded-lg bg-white object-contain"
+                      />
+                    ) : null}
+                    <input
+                      type="text"
+                      value={item.manualImage ?? ''}
+                      onChange={(e) => patch(item.key, { manualImage: e.target.value })}
+                      placeholder="Ссылка на фото (необязательно, клиент увидит в заказе)"
+                      className={inputClass}
+                    />
+                  </div>
                 </div>
               ) : null}
 
@@ -788,7 +861,7 @@ export default function AdminCreateOrderPage() {
           </p>
           <button
             type="button"
-            onClick={() => setItems((prev) => [...prev, emptyItem()])}
+            onClick={() => setItems((prev) => [...prev, emptyItem(!isPoizon)])}
             className="w-full rounded-xl border border-dashed border-white/20 px-3 py-2.5 text-xs font-semibold text-white/80 hover:bg-white/5"
           >
             + Добавить товар

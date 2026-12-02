@@ -9,7 +9,6 @@ import { EmptyState } from '../../../../components/ui/empty-state';
 import { FeedbackMessage } from '../../../../components/ui/feedback-message';
 import { LockIcon, ReceiptIcon } from '../../../../components/ui/icons';
 import { OrderCard } from '../../../../components/ui/order-card';
-import { OrdersTable } from '../../../../components/ui/orders-table';
 import { PageSection } from '../../../../components/ui/page-section';
 import { OrderCardSkeleton } from '../../../../components/ui/skeleton';
 import { ordersApi } from '../../../../lib/api-client';
@@ -146,12 +145,11 @@ function OrdersPageContent() {
             />
           ) : (
             <>
-              <div className="space-y-4 lg:hidden">
+              <div className="grid gap-4 lg:grid-cols-2">
                 {filteredOrders.map((order) => (
                   <OrderCard key={order.id} order={order} />
                 ))}
               </div>
-              <OrdersTable orders={filteredOrders} className="hidden lg:block" />
             </>
           )}
         </>

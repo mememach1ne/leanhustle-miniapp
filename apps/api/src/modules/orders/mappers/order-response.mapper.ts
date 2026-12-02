@@ -11,16 +11,20 @@ import type {
   StaffOrderStatusHistoryItemDto,
 } from '@lean-poizon/shared';
 import {
+  DELIVERY_CARRIER_LABELS,
   DeliveryCategory,
   deliveryMethodTitle,
   getFallbackDeliveryCategoryForGroup,
+  OrderStatus,
   ProductCategoryGroup,
+  toOrderMarketplace,
 } from '@lean-poizon/shared';
 import { Prisma } from '@prisma/client';
 
 type OrderWithItems = {
   id: string;
   orderNumber: string;
+  marketplace?: string;
   status: string;
   paidVia: string | null;
   createdAt: Date;
@@ -174,6 +178,7 @@ export const mapOrderToDetailsDto = (order: OrderWithItems): OrderDetailsDto => 
   return {
     id: order.id,
     orderNumber: order.orderNumber,
+    marketplace: toOrderMarketplace(order.marketplace),
     status: order.status as OrderDetailsDto['status'],
     paidVia: (order.paidVia as OrderDetailsDto['paidVia']) ?? null,
     createdAt: order.createdAt.toISOString(),
@@ -220,15 +225,50 @@ export const mapOrderToDetailsDto = (order: OrderWithItems): OrderDetailsDto => 
   };
 };
 
+const DAY_MS = 86_400_000;
+
+/** «СДЭК · Москва, ул. Ленина, 5» — the point code in brackets is staff-only noise. */
+const deliveryPointLabel = (order: {
+  deliveryCdekAddress: string | null;
+  deliveryCarrier?: string;
+  deliveryKind?: string;
+}): string | null => {
+  const address = order.deliveryCdekAddress?.replace(/\s*\([A-Z0-9-]+\)\s*$/, '').trim();
+  if (!address) return null;
+  const carrier = (order.deliveryCarrier ?? 'cdek') as DeliveryCarrier;
+  const how =
+    order.deliveryKind === 'courier'
+      ? 'Курьер'
+      : carrier === 'raketa'
+        ? 'Пункт выдачи'
+        : (DELIVERY_CARRIER_LABELS[carrier] ?? 'Пункт выдачи');
+  return `${how} · ${address}`;
+};
+
 export const mapOrderToListItemDto = (
-  order: Omit<OrderWithItems, 'items'> & {
+  order: Omit<OrderWithItems, 'items' | 'statusHistory'> & {
     items: Array<{
       productTitle: string;
       productImage: string | null;
+      sizeLabel?: string | null;
+      quantity?: number;
     }>;
+    statusHistory?: Array<{ toStatus: string; createdAt: Date }>;
   },
 ): OrderListItemDto => {
   const firstItem = order.items[0];
+  const history = order.statusHistory ?? [];
+  const lastAt = (status: string) =>
+    history.reduce<Date | null>(
+      (latest, h) => (h.toStatus === status && (!latest || h.createdAt > latest) ? h.createdAt : latest),
+      null,
+    );
+  const statusAt = lastAt(order.status) ?? order.updatedAt;
+  const deliveryPaidAt = lastAt(OrderStatus.DELIVERY_PAID);
+  const expectedAt =
+    deliveryPaidAt && order.deliveryDaysMax && order.status !== OrderStatus.DELIVERED
+      ? new Date(deliveryPaidAt.getTime() + order.deliveryDaysMax * DAY_MS).toISOString()
+      : null;
 
   return {
     id: order.id,
@@ -245,6 +285,16 @@ export const mapOrderToListItemDto = (
     itemsCount: order.itemsCount,
     previewTitle: firstItem?.productTitle ?? null,
     previewImage: firstItem?.productImage ?? null,
+    marketplace: toOrderMarketplace(order.marketplace),
+    items: order.items.map((item) => ({
+      title: item.productTitle,
+      image: item.productImage,
+      size: item.sizeLabel && item.sizeLabel !== '—' ? item.sizeLabel : null,
+      quantity: item.quantity ?? 1,
+    })),
+    statusAt: statusAt.toISOString(),
+    expectedAt,
+    deliveryPoint: deliveryPointLabel(order),
   };
 };
 
@@ -342,6 +392,7 @@ export const mapOrderToStaffListItemDto = (
     itemsCount: order.itemsCount,
     previewTitle: firstItem?.productTitle ?? null,
     previewImage: firstItem?.productImage ?? null,
+    marketplace: toOrderMarketplace(order.marketplace),
     user: mapStaffUser(order.user),
   };
 };

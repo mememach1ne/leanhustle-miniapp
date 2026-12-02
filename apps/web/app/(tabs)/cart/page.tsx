@@ -327,6 +327,14 @@ export default function CartPage() {
         itemsCount: response.order.summary.itemsCount,
         previewTitle: response.order.items[0]?.title ?? null,
         previewImage: response.order.items[0]?.image ?? null,
+        marketplace: response.order.marketplace,
+        items: response.order.items.map((item) => ({
+          title: item.title,
+          image: item.image,
+          size: item.size,
+          quantity: item.quantity,
+        })),
+        statusAt: response.order.updatedAt,
       });
 
       hapticNotification('success');

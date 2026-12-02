@@ -67,7 +67,7 @@ var c=s.c||0,k=s.x?"x":s.w?"w":"",
 ik=s.x?"x":s.w?"card":c>=10?"ok":c>=6?"plane":c>=2?"box":"paid",
 tt=s.x?"Заказ отменён":s.w?WT[c]:s.a?"Собираем посылку":T[c],
 sb=s.x?"Если это ошибка, напишите менеджеру":[s.d,c>=4&&c<10&&s.e?"ожидаем "+s.e:""].filter(Boolean).join(" · "),
-o='<div class="hd"><div class="ic '+k+'">'+ic(ik)+'</div><div><div class="br">LH POIZON · '+e(s.n)+'</div><div class="tt">'+e(tt)+'</div>'+(sb?'<div class="sb">'+e(sb)+'</div>':"")+'</div></div>';
+o='<div class="hd"><div class="ic '+k+'">'+ic(ik)+'</div><div><div class="br">'+e(s.m||"LH POIZON")+' · '+e(s.n)+'</div><div class="tt">'+e(tt)+'</div>'+(sb?'<div class="sb">'+e(sb)+'</div>':"")+'</div></div>';
 if(s.x){a(o+'<div class="bt"><button class="g" id="mg">Написать менеджеру</button></div>');b("mg",function(){W.openTelegramLink("https://t.me/lh_poizonmanager")});return}
 var cur=0;while(cur<4&&c>=G[cur][1])cur++;if(s.w)cur=c==1?0:c==4?2:3;
 o+='<div class="st'+(s.w?" w":"")+'">';G.forEach(function(g,i){o+='<div class="sg '+(i<cur||c>=10?"d":i==cur?"c2":"")+'"><div class="dt"></div>'+g[0]+'</div>'});o+='</div>';

@@ -1,4 +1,4 @@
-import { DeliveryCategory } from '@lean-poizon/shared';
+import { DeliveryCategory, ORDER_MARKETPLACES, type OrderMarketplace } from '@lean-poizon/shared';
 import { Type } from 'class-transformer';
 import {
   IsIn,
@@ -14,6 +14,7 @@ import {
   Max,
   MaxLength,
   Min,
+  Matches,
   MinLength,
   ValidateNested,
 } from 'class-validator';
@@ -62,6 +63,7 @@ export class CreateManualOrderItemDto {
   @IsOptional()
   @IsString()
   @MaxLength(2048)
+  @Matches(/^https?:\/\/\S+$/i, { message: 'Ссылка на фото должна начинаться с https://' })
   productImage?: string;
 
   @IsOptional()
@@ -132,6 +134,11 @@ export class CreateManualOrderDto {
   @IsOptional()
   @IsBoolean()
   claimByLink?: boolean;
+
+  /** Where the manager bought the goods (default Poizon). */
+  @IsOptional()
+  @IsIn(ORDER_MARKETPLACES)
+  marketplace?: OrderMarketplace;
 
   /** «Доставку оплачу сам»: paid from the RAKETA balance (bonuses first), no link to the client. */
   @IsOptional()

@@ -1,3 +1,4 @@
+import type { OrderMarketplace } from '../constants/marketplaces';
 import { OrderStatus } from '../enums/order-status.enum';
 import type { DeliveryCategory } from '../enums/delivery-category.enum';
 import type { ProductCategoryGroup } from '../enums/product-category-group.enum';
@@ -74,6 +75,23 @@ export interface OrderListItemDto {
   itemsCount: number;
   previewTitle?: string | null;
   previewImage?: string | null;
+  /** Where the goods were bought (Poizon unless the manager picked another). */
+  marketplace: OrderMarketplace;
+  /** Every item of the order, for the list card. */
+  items: OrderListItemPreviewDto[];
+  /** When the current status was set (falls back to updatedAt). */
+  statusAt: string;
+  /** Expected delivery date once delivery is paid (paid day + quoted days). */
+  expectedAt?: string | null;
+  /** «СДЭК · ул. Ленина, 5» — where the parcel goes. */
+  deliveryPoint?: string | null;
+}
+
+export interface OrderListItemPreviewDto {
+  title: string;
+  image?: string | null;
+  size?: string | null;
+  quantity: number;
 }
 
 export interface OrderStatusHistoryItemDto {
@@ -158,6 +176,7 @@ export interface OrderDetailsDto {
   id: string;
   orderNumber: string;
   status: OrderStatus;
+  marketplace: OrderMarketplace;
   /** Null until the order is paid. Distinguishes self-paid (crypto) vs manual. */
   paidVia?: PaymentSource | null;
   createdAt: string;
@@ -240,6 +259,8 @@ export interface CreateManualOrderRequest {
   username?: string;
   /** No client yet — they claim the order via a bot link and pay in the app. */
   claimByLink?: boolean;
+  /** Where the goods were bought (default Poizon). */
+  marketplace?: OrderMarketplace;
   /** The owner pays the delivery from the RAKETA balance (bonuses first); no link to the client. */
   ownerPaysDelivery?: boolean;
   items: CreateManualOrderItem[];
@@ -350,5 +371,6 @@ export interface StaffOrderListItemDto {
   itemsCount: number;
   previewTitle?: string | null;
   previewImage?: string | null;
+  marketplace: OrderMarketplace;
   user: StaffOrderUserDto;
 }

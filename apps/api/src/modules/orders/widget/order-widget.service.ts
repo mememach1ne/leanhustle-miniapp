@@ -1,4 +1,4 @@
-import type { OrderTrackingDto } from '@lean-poizon/shared';
+import { ORDER_MARKETPLACE_TITLE, type OrderTrackingDto, toOrderMarketplace } from '@lean-poizon/shared';
 import { deflateSync } from 'zlib';
 
 import { Inject, Injectable, Logger } from '@nestjs/common';
@@ -34,6 +34,8 @@ const RANK: Record<OrderStatus, number> = {
 /** chat_data of the card — see order-card.html.ts for the keys. */
 interface CardState {
   n: string;
+  /** Brand line before the number: the marketplace for LH-… orders (default «LH POIZON»). */
+  m?: string;
   c: number;
   w?: 1;
   h?: 1;
@@ -287,6 +289,10 @@ export class OrderWidgetService {
     const current = waiting ? next : lastDone;
 
     const state: CardState = { n: order.orderNumber, c: current, id: order.id };
+    // «TAOBAO · LH-1078»: new numbers already carry «LH», so the line names the marketplace.
+    if (order.orderNumber.startsWith('LH-') || (order.marketplace && order.marketplace !== 'poizon')) {
+      state.m = ORDER_MARKETPLACE_TITLE[toOrderMarketplace(order.marketplace)].toUpperCase();
+    }
     if (waiting) state.w = 1;
     if (hadDuty) state.h = 1;
     if (cancelled) state.x = 1;

@@ -1,7 +1,7 @@
 'use client';
 
 import type { OrderTrackingDto } from '@lean-poizon/shared';
-import { OrderStatus } from '@lean-poizon/shared';
+import { ORDER_MARKETPLACE_TITLE, OrderStatus } from '@lean-poizon/shared';
 import { useParams, useRouter } from 'next/navigation';
 import { useCallback, useEffect, useState } from 'react';
 
@@ -10,6 +10,7 @@ import { EmptyState } from '../../../../../components/ui/empty-state';
 import { FeedbackMessage } from '../../../../../components/ui/feedback-message';
 import { LockIcon } from '../../../../../components/ui/icons';
 import { InfoRow } from '../../../../../components/ui/info-row';
+import { MarketplaceLogo } from '../../../../../components/ui/marketplace-logo';
 import { OrderProgress } from '../../../../../components/ui/order-progress';
 import { PageSection } from '../../../../../components/ui/page-section';
 import { ProductMiniCard } from '../../../../../components/ui/product-mini-card';
@@ -285,11 +286,14 @@ export default function OrderDetailsPage() {
 
       <SectionCard>
         <div className="flex items-start justify-between gap-3">
-          <div>
-            <p className="text-xs uppercase tracking-[0.18em] text-[var(--accent)]">
-              {order.orderNumber}
-            </p>
-            <p className="mt-3 text-sm text-[var(--muted)]">{formatDate(order.createdAt)}</p>
+          <div className="flex min-w-0 items-center gap-3">
+            <MarketplaceLogo marketplace={order.marketplace ?? 'poizon'} className="h-11 w-11 shrink-0" />
+            <div className="min-w-0">
+              <p className="text-base font-semibold text-white">Заказ {order.orderNumber}</p>
+              <p className="mt-0.5 text-xs text-[var(--muted)]">
+                {ORDER_MARKETPLACE_TITLE[order.marketplace ?? 'poizon']} · {formatDate(order.createdAt)}
+              </p>
+            </div>
           </div>
           <StatusBadge status={order.status} trackCode={order.trackCode} />
         </div>

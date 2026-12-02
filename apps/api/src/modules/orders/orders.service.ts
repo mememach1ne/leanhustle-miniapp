@@ -647,6 +647,7 @@ export class OrdersService {
         const order = await tx.order.create({
           data: {
             orderNumber,
+            marketplace: dto.marketplace ?? 'poizon',
             userId: client?.id ?? null,
             claimToken,
             status: initialStatus,
@@ -871,8 +872,11 @@ export class OrdersService {
           select: {
             productTitle: true,
             productImage: true,
+            sizeLabel: true,
+            quantity: true,
           },
         },
+        statusHistory: { select: { toStatus: true, createdAt: true } },
       },
     });
 

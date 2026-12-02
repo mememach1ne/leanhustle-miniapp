@@ -1,7 +1,8 @@
-import { ORDER_NUMBER_PREFIX } from '@lean-poizon/shared';
+import { ORDER_NUMBER_PREFIX, ORDER_NUMBER_SEPARATOR, ORDER_NUMBER_START } from '@lean-poizon/shared';
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 
+/** «LH-1078», «LH-1079»… Old L0XX / LP0XX orders keep their numbers. */
 @Injectable()
 export class OrderNumberService {
   async generate(prisma: Prisma.TransactionClient): Promise<string> {
@@ -16,10 +17,10 @@ export class OrderNumberService {
       },
       create: {
         prefix,
-        lastValue: 1,
+        lastValue: ORDER_NUMBER_START,
       },
     });
 
-    return `${prefix}${String(sequence.lastValue).padStart(3, '0')}`;
+    return `${prefix}${ORDER_NUMBER_SEPARATOR}${sequence.lastValue}`;
   }
 }
