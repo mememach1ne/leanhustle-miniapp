@@ -20,6 +20,7 @@ import { LoyaltyModule } from '../loyalty/loyalty.module';
 import { ChatCalcModule } from '../chat-calc/chat-calc.module';
 import { OrdersModule } from '../orders/orders.module';
 import { PartnersModule } from '../partners/partners.module';
+import { PriceMatchModule } from '../price-match/price-match.module';
 import { PricingModule } from '../pricing/pricing.module';
 import { ProductsModule } from '../products/products.module';
 import { SettingsModule } from '../settings/settings.module';
@@ -62,6 +63,7 @@ import { UsersModule } from '../users/users.module';
     ChatCalcModule,
     CryptoPaymentsModule,
     PartnersModule,
+    PriceMatchModule,
     PricingModule,
     SettingsModule,
     LoyaltyModule,

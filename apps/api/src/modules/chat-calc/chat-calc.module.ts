@@ -18,5 +18,6 @@ import { ChatCalcService } from './chat-calc.service';
   imports: [AuthModule, BotMenuModule, CartModule, CryptoPaymentsModule, LoyaltyModule, OrdersModule, PricingModule, ProductsModule, SettingsModule, UsersModule],
   controllers: [ChatCalcInternalController],
   providers: [ChatCalcService],
+  exports: [ChatCalcService],
 })
 export class ChatCalcModule {}

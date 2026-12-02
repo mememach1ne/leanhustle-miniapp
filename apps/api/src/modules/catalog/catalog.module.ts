@@ -11,6 +11,6 @@ import { CatalogSyncService } from './services/catalog-sync.service';
   imports: [AuthModule, SettingsModule],
   controllers: [CatalogController],
   providers: [CatalogService, CatalogEngineClientService, CatalogSyncService],
-  exports: [CatalogSyncService],
+  exports: [CatalogSyncService, CatalogEngineClientService],
 })
 export class CatalogModule {}

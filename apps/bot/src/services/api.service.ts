@@ -428,6 +428,22 @@ export class ApiService {
     return response.data;
   }
 
+  /** Test (owner only): a Russian marketplace link — the api looks for the same product on Poizon. */
+  async priceMatchLinks(payload: {
+    telegramId: string;
+    chatId: string;
+    text: string;
+    username?: string;
+    firstName?: string;
+    lastName?: string;
+  }): Promise<{ handled: boolean }> {
+    const response = await this.http.post<{ handled: boolean }>('/price-match-internal/links', payload, {
+      headers: { 'x-internal-bot-token': botEnv.internalApiToken },
+      timeout: 30000,
+    });
+    return response.data;
+  }
+
   /** A query from a live order card — the api refreshes the card and answers it. */
   async widgetQuery(payload: {
     id: string;

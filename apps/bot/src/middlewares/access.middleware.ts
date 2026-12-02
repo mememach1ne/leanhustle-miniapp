@@ -22,6 +22,33 @@ const PRODUCT_LINK_RE = /(dw4\.co|dewu\.com|poizon\.com|poizonresell\.com)/i;
  * Hands a private message with Poizon links to the api, which builds the
  * multi-link «Расчёт» card. True when the message was taken.
  */
+const RU_MARKET_LINK_RE = /(wildberries\.|wb\.ru|ozon\.ru|market\.yandex\.|megamarket\.ru|lamoda\.ru|aliexpress\.ru)/i;
+
+/**
+ * Test feature for the owner: a Russian marketplace link → the same product on
+ * Poizon. The api decides who may use it (owner only) and answers in the chat.
+ */
+export async function forwardMarketplaceLinks(ctx: BotContext): Promise<boolean> {
+  const from = ctx.from;
+  const text = ctx.message && 'text' in ctx.message ? ctx.message.text : '';
+  if (!from || !ctx.access || !ctx.chat || ctx.chat.type !== 'private' || !text || !RU_MARKET_LINK_RE.test(text)) {
+    return false;
+  }
+  try {
+    const { handled } = await apiService.priceMatchLinks({
+      telegramId: String(from.id),
+      chatId: String(ctx.chat.id),
+      text,
+      username: from.username,
+      firstName: from.first_name,
+      lastName: from.last_name,
+    });
+    return handled;
+  } catch {
+    return false;
+  }
+}
+
 export async function forwardProductLinks(ctx: BotContext): Promise<boolean> {
   const from = ctx.from;
   const text = ctx.message && 'text' in ctx.message ? ctx.message.text : '';
