@@ -19,7 +19,7 @@ export function BottomNavigation() {
 
   return (
     <nav className="fixed bottom-[max(0.75rem,env(safe-area-inset-bottom))] left-1/2 z-20 flex w-[calc(100%-24px)] max-w-md -translate-x-1/2 items-center gap-2 lg:hidden">
-      <ul className="lg-island season-cap flex h-16 flex-1 items-center justify-around rounded-full px-1.5">
+      <ul className="lg-island flex h-16 flex-1 items-center justify-around rounded-full px-1.5">
         {tabs.map((tab) => {
           const isActive = pathname?.startsWith(tab.href) ?? false;
 

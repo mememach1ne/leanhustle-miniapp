@@ -462,16 +462,38 @@ html[data-season='newyear'] body {
 html[data-season='newyear'] .season-cap {
   position: relative;
 }
+/* A snow drift lying on the card's top edge: thick in the middle, thin at the
+   corners (envelope), lumpy on top (repeating lumps), a few icicles below. */
 html[data-season='newyear'] .season-cap::before {
   content: '';
   position: absolute;
-  left: 16px;
-  right: 16px;
-  top: -6px;
-  height: 12px;
+  left: 6px;
+  right: 6px;
+  top: -13px;
+  height: 22px;
   pointer-events: none;
   z-index: 2;
-  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 14' preserveAspectRatio='none'%3E%3Cpath d='M0 9C2 4 8 2 14 4c4-3 11-3 15 0 5-3 12-3 17 0 4-2 10-2 14 1 5-3 12-3 17-1 4-3 11-3 15 0 5-2 12-2 16 1 5-3 12-3 17 0 4-2 10-2 14 1 5-3 12-3 17 0 4-2 11-2 15 1 4-2 9-1 9 3-1 3-5 4-8 3-3 2-8 2-11 0-4 2-9 2-12 0-4 2-9 2-13 0-4 2-9 2-12 0-4 2-9 2-13 0-4 2-9 2-12 0-4 2-9 2-13 0-4 2-9 2-12 0-4 2-9 2-13 0-4 2-9 2-12 0-4 2-8 2-11 0-3 1-7 0-8-3Z' fill='%23F4F8FC'/%3E%3C/svg%3E")
-    center / 100% 100% no-repeat;
-  filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.35));
+  background: linear-gradient(180deg, #ffffff 0%, #f3f8fc 45%, #d9e7f3 80%, #b9cde0 100%);
+  -webkit-mask:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 22' preserveAspectRatio='none'%3E%3Cpath d='M0 22 C1.5 15 4 11 9 9 C20 5 35 2.5 52 2.5 C68 2.5 82 5 91 8.5 C96 11 98.5 15 100 22 Z'/%3E%3C/svg%3E") 0 0 / 100% 100% no-repeat,
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 58 22'%3E%3Cpath d='M0 8 C3 3 9 2 13 6 C16 1 25 0 28 6 C31 3 36 3 38 7 C42 1 50 1 53 6 C55 4 57 5 58 8 L58 22 L0 22 Z'/%3E%3C/svg%3E") 0 0 / 58px 22px repeat-x;
+  -webkit-mask-composite: source-in;
+  mask:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 22' preserveAspectRatio='none'%3E%3Cpath d='M0 22 C1.5 15 4 11 9 9 C20 5 35 2.5 52 2.5 C68 2.5 82 5 91 8.5 C96 11 98.5 15 100 22 Z'/%3E%3C/svg%3E") 0 0 / 100% 100% no-repeat,
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 58 22'%3E%3Cpath d='M0 8 C3 3 9 2 13 6 C16 1 25 0 28 6 C31 3 36 3 38 7 C42 1 50 1 53 6 C55 4 57 5 58 8 L58 22 L0 22 Z'/%3E%3C/svg%3E") 0 0 / 58px 22px repeat-x;
+  mask-composite: intersect;
+}
+html[data-season='newyear'] .season-cap::after {
+  content: '';
+  position: absolute;
+  left: 6px;
+  right: 6px;
+  top: 8px;
+  height: 9px;
+  pointer-events: none;
+  z-index: 2;
+  background:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 6 8'%3E%3Cpath d='M0 0 H6 C6 4 4.4 8 3 8 S0 4 0 0Z' fill='%23dfeaf5'/%3E%3C/svg%3E") 27% 0 / 6px 8px no-repeat,
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 6 8'%3E%3Cpath d='M0 0 H6 C6 4 4.4 8 3 8 S0 4 0 0Z' fill='%23dfeaf5'/%3E%3C/svg%3E") 58% 0 / 4.5px 6px no-repeat,
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 6 8'%3E%3Cpath d='M0 0 H6 C6 4 4.4 8 3 8 S0 4 0 0Z' fill='%23dfeaf5'/%3E%3C/svg%3E") 71% 0 / 5px 7px no-repeat;
 }
