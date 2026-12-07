@@ -28,7 +28,7 @@ interface PoolItem {
  * a seeded random part; two of every three cards come from the taste-ranked
  * list, one from a «fresh» list (popular things of any kind), so the feed
  * doesn't close in on one brand. Then no brand twice in a row, at most 3 of
- * a brand per 10 cards, no 3 cards of one kind in a row. Already bought
+ * a brand per 10 cards, at most 4 of one kind per 10 and never 3 in a row. Already bought
  * things are left out, children's things only for those who look at them.
  *
  * The order is built once per (client, seed) — the shop sends a new seed on
@@ -116,7 +116,7 @@ export class CatalogFeedService implements OnModuleInit {
       .map((item) => {
         const penalty = fit(item);
         const fresh =
-          0.9 * item.pop + 1.1 * rand(seed, item.spuId) + (item.inTop ? 0.3 : 0) - penalty;
+          0.8 * item.pop + 1.6 * rand(seed, item.spuId) + (item.inTop ? 0.2 : 0) - penalty;
         let personal = fresh;
         if (s > 0) {
           const b = item.brand ? (taste.brands.get(item.brand) ?? 0) : 0;
@@ -219,7 +219,7 @@ function interleave(personal: PoolItem[], fresh: PoolItem[], length: number): Po
   return out;
 }
 
-/** No brand twice in a row, ≤ 3 of a brand per 10 cards, no 3 of one kind in a row. */
+/** No brand twice in a row, ≤ 3 of a brand and ≤ 4 of a kind per 10 cards, no 3 of a kind in a row. */
 function spread(items: PoolItem[]): PoolItem[] {
   const queue = [...items];
   const out: PoolItem[] = [];
@@ -232,7 +232,10 @@ function spread(items: PoolItem[]): PoolItem[] {
       const recent = out.slice(-10);
       const sameBrandRecent = c.brand ? recent.filter((x) => x.brand === c.brand).length : 0;
       const brandOk = !c.brand || (c.brand !== last?.brand && sameBrandRecent < 3);
-      const typeOk = !c.type || !(last?.type === c.type && prev?.type === c.type);
+      const typeOk =
+        !c.type ||
+        (!(last?.type === c.type && prev?.type === c.type) &&
+          recent.filter((x) => x.type === c.type).length < 4);
       if (brandOk && typeOk) {
         pick = i;
         break;
