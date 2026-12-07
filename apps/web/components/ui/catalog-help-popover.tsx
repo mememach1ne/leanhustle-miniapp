@@ -65,6 +65,10 @@ export function CatalogHelpPopover({
                 <span className="text-white">Категорию и поиск можно сочетать</span> — например,
                 «Куртки» и бренд в поиске.
               </li>
+              <li>
+                <span className="text-white">Подборка «Для вас»</span> сохраняется, даже если
+                закрыть приложение. Новая — по кнопке обновления рядом.
+              </li>
             </ul>
           </div>
         </>

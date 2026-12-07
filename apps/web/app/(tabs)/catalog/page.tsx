@@ -78,6 +78,7 @@ export default function CatalogPage() {
   const hasFetchedOnce = useCatalogStore((state) => state.hasFetchedOnce);
   const scrollY = useCatalogStore((state) => state.scrollY);
   const feedSeed = useCatalogStore((state) => state.feedSeed);
+  const refreshFeed = useCatalogStore((state) => state.refreshFeed);
   const setType = useCatalogStore((state) => state.setType);
   const setSort = useCatalogStore((state) => state.setSort);
   const setSearchText = useCatalogStore((state) => state.setSearchText);
@@ -162,7 +163,7 @@ export default function CatalogPage() {
       void loadPage(1);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [selectedType, sort, debouncedQuery]);
+  }, [selectedType, sort, debouncedQuery, feedSeed]);
 
   // Restore scroll position when returning to an already-loaded feed; save
   // it on the way out (tab switch, or opening the quick-view modal).
@@ -263,7 +264,7 @@ export default function CatalogPage() {
       {!photo && !hasFilters ? (
         <>
           <NewYearCountdown />
-          <GiftRail seed={feedSeed} onOpen={openProduct} />
+          <GiftRail key={feedSeed} seed={feedSeed} onOpen={openProduct} />
         </>
       ) : null}
 
@@ -309,6 +310,34 @@ export default function CatalogPage() {
             }}
           />
         </label>
+        {!hasFilters && !photo && sort === 'best' ? (
+          <button
+            type="button"
+            onClick={() => {
+              hapticImpact('light');
+              refreshFeed();
+              window.scrollTo({ top: 0, behavior: 'smooth' });
+            }}
+            aria-label="Обновить подборку"
+            title="Обновить подборку"
+            className="lg-chip grid h-[46px] w-[46px] shrink-0 place-items-center rounded-full text-[#cfd1d5] transition hover:text-[var(--accent)] active:scale-95 active:rotate-[-90deg] lg:h-[52px] lg:w-[52px]"
+          >
+            <svg
+              viewBox="0 0 24 24"
+              className="h-5 w-5"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            >
+              <path d="M20 11a8 8 0 0 0-14.3-4.9L4 8" />
+              <path d="M4 3v5h5" />
+              <path d="M4 13a8 8 0 0 0 14.3 4.9L20 16" />
+              <path d="M20 21v-5h-5" />
+            </svg>
+          </button>
+        ) : null}
         <CatalogHelpPopover
           isOpen={openDropdown === 'help'}
           onToggle={() => setOpenDropdown((prev) => (prev === 'help' ? null : 'help'))}

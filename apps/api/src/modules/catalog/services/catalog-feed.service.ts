@@ -9,7 +9,6 @@ import { UserTasteService } from './user-taste.service';
 const FEED_LENGTH = 1200;
 const POOL_TTL_MS = 15 * 60 * 1000;
 const FEEDS_KEEP = 400;
-const FEED_TTL_MS = 3 * 60 * 60 * 1000;
 const GIFT_TYPES = new Set(['bag', 'cap', 'accessory', 'beauty', 'hoodie', 'top']);
 
 interface PoolItem {
@@ -100,16 +99,27 @@ export class CatalogFeedService implements OnModuleInit {
     const limit = Math.min(60, Math.max(1, Number(limitInput) || 30));
     const key = `${userId}:${seed}`;
     let feed = this.feeds.get(key);
-    if (!feed || Date.now() - feed.at > FEED_TTL_MS) {
-      const started = Date.now();
-      const ids = await this.build(userId, seed);
-      feed = { at: Date.now(), ids };
+    if (!feed) {
+      // Saved order for this seed (survives reloads and api restarts).
+      const saved = await this.prisma.userFeed.findUnique({ where: { userId } });
+      if (saved && saved.seed === seed && saved.ids.length) {
+        feed = { at: saved.createdAt.getTime(), ids: saved.ids };
+      } else {
+        const started = Date.now();
+        const ids = await this.build(userId, seed);
+        feed = { at: Date.now(), ids };
+        await this.prisma.userFeed.upsert({
+          where: { userId },
+          create: { userId, seed, ids },
+          update: { seed, ids, createdAt: new Date() },
+        });
+        this.logger.debug(`Feed for ${userId}: ${ids.length} cards, ${Date.now() - started} ms`);
+      }
       this.feeds.set(key, feed);
       if (this.feeds.size > FEEDS_KEEP) {
         const oldest = this.feeds.keys().next().value;
         if (oldest) this.feeds.delete(oldest);
       }
-      this.logger.debug(`Feed for ${userId}: ${ids.length} cards, ${Date.now() - started} ms`);
     }
 
     const slice = feed.ids.slice((page - 1) * limit, page * limit);
@@ -189,6 +199,29 @@ export class CatalogFeedService implements OnModuleInit {
    * with usual gift things (bags, caps, accessories) if there are few.
    */
   async gifts(userId: string, seed: string, limit = 20): Promise<CatalogListResponse> {
+    // Saved with the feed for this seed — the same picks until «Обновить».
+    const saved = await this.prisma.userFeed.findUnique({ where: { userId } });
+    let ids: string[];
+    if (saved && saved.giftSeed === seed && saved.giftIds.length) {
+      ids = saved.giftIds;
+    } else {
+      ids = await this.pickGifts(userId, seed, limit);
+      await this.prisma.userFeed.upsert({
+        where: { userId },
+        create: { userId, seed, giftSeed: seed, giftIds: ids },
+        update: { giftSeed: seed, giftIds: ids },
+      });
+    }
+    const rows = await this.prisma.catalogProduct.findMany({ where: { spuId: { in: ids } } });
+    const byId = new Map(rows.map((r) => [r.spuId, r]));
+    const items = ids
+      .map((id) => byId.get(id))
+      .filter((r): r is NonNullable<typeof r> => Boolean(r))
+      .map(mapCatalogProduct);
+    return { items, page: 1, limit, total: items.length, hasMore: false };
+  }
+
+  private async pickGifts(userId: string, seed: string, limit: number): Promise<string[]> {
     const [pool, taste] = await Promise.all([this.loadPool(), this.taste.profile(userId)]);
     const kidsOk = (taste.audience.get('kids') ?? 0) >= 0.3;
     const usable = (item: PoolItem) =>
@@ -196,7 +229,7 @@ export class CatalogFeedService implements OnModuleInit {
       !taste.bought.has(item.spuId) &&
       item.logPrice <= Math.log(500);
     const brandLift = (item: PoolItem) =>
-      taste.strength * 0.4 * (item.brand ? (taste.brands.get(item.brand) ?? 0) : 0);
+      taste.strength * 0.8 * (item.brand ? (taste.brands.get(item.brand) ?? 0) : 0);
 
     const ranked = (kind: 'ny' | 'winter') =>
       pool
@@ -219,7 +252,8 @@ export class CatalogFeedService implements OnModuleInit {
       if (i < ny.length) festive.push(ny[i]);
       if (i < winter.length) festive.push(winter[i]);
     }
-    let picked = manyBrands(festive, limit);
+    // By taste (favourite brands come more often); only no brand twice in a row.
+    let picked = spread(festive.slice(0, limit * 3)).slice(0, limit);
     if (picked.length < 12) {
       const have = new Set(picked.map((i) => i.spuId));
       const extra = pool
@@ -241,14 +275,7 @@ export class CatalogFeedService implements OnModuleInit {
       picked = [...picked, ...extra].slice(0, limit);
     }
 
-    const ids = picked.map((i) => i.spuId);
-    const rows = await this.prisma.catalogProduct.findMany({ where: { spuId: { in: ids } } });
-    const byId = new Map(rows.map((r) => [r.spuId, r]));
-    const items = ids
-      .map((id) => byId.get(id))
-      .filter((r): r is NonNullable<typeof r> => Boolean(r))
-      .map(mapCatalogProduct);
-    return { items, page: 1, limit, total: items.length, hasMore: false };
+    return picked.map((i) => i.spuId);
   }
 
   /** Every branded, priced card (compact), refreshed every 15 minutes. */
@@ -348,36 +375,6 @@ function spread(items: PoolItem[]): PoolItem[] {
       }
     }
     out.push(queue.splice(pick, 1)[0]);
-  }
-  return out;
-}
-
-/** Brand families for variety (Jordan is Nike). */
-function brandFamily(brand: string | null): string {
-  if (!brand) return '';
-  return brand === 'Jordan' ? 'Nike' : brand;
-}
-
-/**
- * Seasonal picks: every brand once before any brand comes again (Nike and
- * Jordan count as one), keeping the given order inside each round.
- */
-function manyBrands(items: PoolItem[], limit: number): PoolItem[] {
-  const out: PoolItem[] = [];
-  const used = new Set<string>();
-  for (let round = 1; out.length < limit && round <= 3; round++) {
-    const counts = new Map<string, number>();
-    for (const i of out)
-      counts.set(brandFamily(i.brand), (counts.get(brandFamily(i.brand)) ?? 0) + 1);
-    for (const item of items) {
-      if (out.length >= limit) break;
-      if (used.has(item.spuId)) continue;
-      const fam = brandFamily(item.brand);
-      if ((counts.get(fam) ?? 0) >= round) continue;
-      counts.set(fam, (counts.get(fam) ?? 0) + 1);
-      used.add(item.spuId);
-      out.push(item);
-    }
   }
   return out;
 }

@@ -75,6 +75,7 @@ model User {
   referralPayouts      ReferralPayout[]
   promoActivations     PromoActivation[]
   productEvents        UserProductEvent[]
+  feed                 UserFeed?
 
   @@index([lastActiveAt], map: "users_last_active_at_idx")
   @@index([referredById], map: "users_referred_by_id_idx")
@@ -861,4 +862,17 @@ model AppFlag {
   updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
 
   @@map("app_flags")
+}
+
+/// The client's saved «Для вас» feed (and seasonal picks) for one seed — new only on «Обновить».
+model UserFeed {
+  userId    String   @id @map("user_id") @db.Uuid
+  seed      String   @db.VarChar(16)
+  ids       String[] @default([])
+  giftSeed  String?  @map("gift_seed") @db.VarChar(16)
+  giftIds   String[] @default([]) @map("gift_ids")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("user_feeds")
 }

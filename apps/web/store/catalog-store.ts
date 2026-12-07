@@ -45,6 +45,28 @@ interface CatalogStoreState {
   ) => void;
   setError: (error: string) => void;
   setScrollY: (value: number) => void;
+  /** «Обновить подборку»: a new «Для вас» feed (the old one is kept until then, even over reloads). */
+  refreshFeed: () => void;
+}
+
+const FEED_SEED_KEY = 'lh:feed-seed';
+
+function newSeed(): string {
+  return Math.random().toString(36).slice(2, 10).padEnd(6, '0');
+}
+
+/** The saved feed seed — the same «Для вас» order after a reload until «Обновить». */
+function loadFeedSeed(): string {
+  if (typeof window === 'undefined') return 'server';
+  try {
+    const saved = localStorage.getItem(FEED_SEED_KEY);
+    if (saved && /^[a-z0-9]{4,16}$/.test(saved)) return saved;
+    const seed = newSeed();
+    localStorage.setItem(FEED_SEED_KEY, seed);
+    return seed;
+  } catch {
+    return newSeed();
+  }
 }
 
 const resetFeedFields = {
@@ -63,7 +85,7 @@ export const useCatalogStore = create<CatalogStoreState>((set, get) => ({
   searchText: '',
   debouncedQuery: '',
   scrollY: 0,
-  feedSeed: Math.random().toString(36).slice(2, 10).padEnd(6, '0'),
+  feedSeed: loadFeedSeed(),
   ...resetFeedFields,
 
   setType: (selectedType) => set({ selectedType, ...resetFeedFields }),
@@ -94,4 +116,13 @@ export const useCatalogStore = create<CatalogStoreState>((set, get) => ({
 
   setError: (error) => set({ error, isLoadingInitial: false, isLoadingMore: false }),
   setScrollY: (scrollY) => set({ scrollY }),
+  refreshFeed: () => {
+    const feedSeed = newSeed();
+    try {
+      localStorage.setItem(FEED_SEED_KEY, feedSeed);
+    } catch {
+      // No storage — the new feed just lasts until the app is closed.
+    }
+    set({ feedSeed, scrollY: 0, ...resetFeedFields });
+  },
 }));
