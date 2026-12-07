@@ -196,7 +196,7 @@ export class CatalogFeedService implements OnModuleInit {
       !taste.bought.has(item.spuId) &&
       item.logPrice <= Math.log(500);
     const brandLift = (item: PoolItem) =>
-      taste.strength * 0.8 * (item.brand ? (taste.brands.get(item.brand) ?? 0) : 0);
+      taste.strength * 0.4 * (item.brand ? (taste.brands.get(item.brand) ?? 0) : 0);
 
     const ranked = (kind: 'ny' | 'winter') =>
       pool
@@ -215,11 +215,11 @@ export class CatalogFeedService implements OnModuleInit {
     const ny = ranked('ny');
     const winter = ranked('winter');
     const festive: PoolItem[] = [];
-    for (let i = 0; festive.length < limit * 2 && (i < ny.length || i < winter.length); i++) {
+    for (let i = 0; festive.length < 600 && (i < ny.length || i < winter.length); i++) {
       if (i < ny.length) festive.push(ny[i]);
       if (i < winter.length) festive.push(winter[i]);
     }
-    let picked = spread(festive).slice(0, limit);
+    let picked = manyBrands(festive, limit);
     if (picked.length < 12) {
       const have = new Set(picked.map((i) => i.spuId));
       const extra = pool
@@ -348,6 +348,36 @@ function spread(items: PoolItem[]): PoolItem[] {
       }
     }
     out.push(queue.splice(pick, 1)[0]);
+  }
+  return out;
+}
+
+/** Brand families for variety (Jordan is Nike). */
+function brandFamily(brand: string | null): string {
+  if (!brand) return '';
+  return brand === 'Jordan' ? 'Nike' : brand;
+}
+
+/**
+ * Seasonal picks: every brand once before any brand comes again (Nike and
+ * Jordan count as one), keeping the given order inside each round.
+ */
+function manyBrands(items: PoolItem[], limit: number): PoolItem[] {
+  const out: PoolItem[] = [];
+  const used = new Set<string>();
+  for (let round = 1; out.length < limit && round <= 3; round++) {
+    const counts = new Map<string, number>();
+    for (const i of out)
+      counts.set(brandFamily(i.brand), (counts.get(brandFamily(i.brand)) ?? 0) + 1);
+    for (const item of items) {
+      if (out.length >= limit) break;
+      if (used.has(item.spuId)) continue;
+      const fam = brandFamily(item.brand);
+      if ((counts.get(fam) ?? 0) >= round) continue;
+      counts.set(fam, (counts.get(fam) ?? 0) + 1);
+      used.add(item.spuId);
+      out.push(item);
+    }
   }
   return out;
 }
