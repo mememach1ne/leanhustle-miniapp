@@ -14,31 +14,38 @@ export function Garland({ className = '' }: { className?: string }) {
   const season = useSeason();
   if (season !== 'newyear') return null;
   return (
-    <div aria-hidden className={`pointer-events-none flex h-[26px] overflow-hidden ${className}`}>
-      {Array.from({ length: 28 }, (_, i) => {
-        const color = BULB_COLORS[i % BULB_COLORS.length];
-        return (
-          <svg key={i} viewBox="0 0 56 26" className="h-[26px] w-14 shrink-0">
-            <path
-              d="M0 3 Q28 13 56 3"
-              fill="none"
-              stroke="rgba(214,228,240,0.38)"
-              strokeWidth="1.3"
-            />
-            <rect x="25.6" y="7" width="4.8" height="3.6" rx="1" fill="#5b6470" />
-            <ellipse
-              cx="28"
-              cy="16"
-              rx="3.9"
-              ry="5.6"
-              fill={color}
-              className="lh-bulb"
-              style={{ animationDelay: `${(i * 0.37) % 2.4}s`, color }}
-            />
-            <ellipse cx="26.8" cy="14" rx="1" ry="1.9" fill="rgba(255,255,255,0.55)" />
-          </svg>
-        );
-      })}
+    // The lights sit in an absolute row, so they never widen the page (a plain
+    // flex row of 28 bulbs made the desktop page ~1570 px wide).
+    <div
+      aria-hidden
+      className={`pointer-events-none relative h-[26px] min-w-0 overflow-hidden ${className}`}
+    >
+      <div className="absolute left-0 top-0 flex">
+        {Array.from({ length: 36 }, (_, i) => {
+          const color = BULB_COLORS[i % BULB_COLORS.length];
+          return (
+            <svg key={i} viewBox="0 0 56 26" className="h-[26px] w-14 shrink-0">
+              <path
+                d="M0 3 Q28 13 56 3"
+                fill="none"
+                stroke="rgba(214,228,240,0.38)"
+                strokeWidth="1.3"
+              />
+              <rect x="25.6" y="7" width="4.8" height="3.6" rx="1" fill="#5b6470" />
+              <ellipse
+                cx="28"
+                cy="16"
+                rx="3.9"
+                ry="5.6"
+                fill={color}
+                className="lh-bulb"
+                style={{ animationDelay: `${(i * 0.37) % 2.4}s`, color }}
+              />
+              <ellipse cx="26.8" cy="14" rx="1" ry="1.9" fill="rgba(255,255,255,0.55)" />
+            </svg>
+          );
+        })}
+      </div>
     </div>
   );
 }

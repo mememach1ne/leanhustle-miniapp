@@ -44,7 +44,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       {/* Desktop-only left navigation rail. */}
       <DesktopSidebar />
 
-      <div className="mx-auto flex min-h-screen w-full max-w-md flex-col px-4 pb-[calc(8.5rem+env(safe-area-inset-bottom))] pt-[max(1.25rem,env(safe-area-inset-top))] lg:max-w-none lg:flex-1 lg:px-10 lg:pb-14 lg:pt-9">
+      <div className="mx-auto flex min-h-screen w-full min-w-0 max-w-md flex-col px-4 pb-[calc(8.5rem+env(safe-area-inset-bottom))] pt-[max(1.25rem,env(safe-area-inset-top))] lg:max-w-none lg:flex-1 lg:px-10 lg:pb-14 lg:pt-9">
         {/* Mobile header card. */}
         <div className="lg:hidden">
           <Garland className="-mx-4 -mt-2 mb-1" />
