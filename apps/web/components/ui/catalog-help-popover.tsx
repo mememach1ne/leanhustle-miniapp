@@ -5,8 +5,8 @@ import { InfoIcon } from './icons';
 
 /**
  * Small "?" pill next to the filter dropdowns — explains the non-obvious
- * rules of the search/filter panel (engine only understands English
- * keywords, category+text can be combined, first-time queries are slow).
+ * rules of the search/filter panel (Russian or English, budget, article,
+ * photo search, live Poizon top-up, category+text can be combined).
  * Anchored panel, same mechanics as CatalogFilterDropdown, but right-0
  * since this button sits at the end of the pill row and a left-anchored
  * panel would risk overflowing the viewport on narrow phones.
@@ -40,27 +40,30 @@ export function CatalogHelpPopover({
             <h4 className="text-sm font-semibold text-white">Как искать товары</h4>
             <ul className="mt-3 space-y-2.5 text-xs leading-5 text-[var(--muted)]">
               <li>
-                <span className="text-white">Здесь не весь ассортимент.</span> В каталоге —
-                популярная часть товаров Poizon. Если нужной вещи нет, найдите её в самом приложении
-                Poizon и вставьте ссылку в «Калькулятор».
+                <span className="text-white">Пишите как удобно</span> — по-русски или по-английски.
+                Например: <span className="text-white">белые найки</span>,{' '}
+                <span className="text-white">пуховик норт фейс</span>,{' '}
+                <span className="text-white">джорданы 4</span>.
               </li>
               <li>
-                <span className="text-white">Пишите на английском.</span> Каталог ищет по
-                названиям с сайта Poizon — русские слова он не поймёт. Например:{' '}
-                <span className="text-white">nike</span>, <span className="text-white">jacket</span>,{' '}
-                <span className="text-white">jordan sneakers</span>.
+                <span className="text-white">Укажите бюджет</span> прямо в запросе:{' '}
+                <span className="text-white">кроссовки до 10000</span>.
               </li>
               <li>
-                <span className="text-white">Категорию и поиск можно сочетать.</span> Выберите,
-                например, «Куртки» и добавьте бренд в поиске — результат станет точнее.
+                <span className="text-white">Знаете артикул</span> — введите его, например{' '}
+                <span className="text-white">DD1391-100</span>, и откроется именно этот товар.
               </li>
               <li>
-                <span className="text-white">Новый запрос ищется дольше</span> (до 20 секунд) —
-                зато повторно тот же запрос откроется мгновенно.
+                <span className="text-white">Ищите по фото.</span> Нажмите на камеру и загрузите
+                снимок или скриншот вещи — покажем такую же или похожие.
               </li>
               <li>
-                <span className="text-white">Сортировка по цене</span> берётся прямо с сайта — иногда
-                среди самых дешёвых попадаются не совсем подходящие товары, это особенность каталога.
+                <span className="text-white">Не нашлось сразу?</span> Мы сами дозапросим Poizon —
+                новые товары появятся в выдаче через несколько секунд.
+              </li>
+              <li>
+                <span className="text-white">Категорию и поиск можно сочетать</span> — например,
+                «Куртки» и бренд в поиске.
               </li>
             </ul>
           </div>
