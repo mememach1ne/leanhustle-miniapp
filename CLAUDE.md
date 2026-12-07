@@ -11,8 +11,8 @@ Telegram Mini App **и** браузерное веб-приложение для
 Git: `github.com/mememach1ne/leanhustle-miniapp`, ветка `master`. Коммить и пушить в master без вопросов (см. память).
 
 ## Домены / поверхности (всё — один и тот же код)
-- **Telegram Mini App** → `apps/web` (бот: кнопка «Открыть MiniApp» → `https://leanhustle.ru`).
-- **Браузерная версия:** `https://china.leanhustle.net` (+ `leanhustle.ru`, `www.leanhustle.ru`), за Cloudflare. nginx-сайт `leanhustle`: фронт → `127.0.0.1:3000`, **`/backend-api/` → `127.0.0.1:3002/api/`** (proxy_read_timeout 60s — держи долгие запросы < 60 с).
+- **Telegram Mini App** → `apps/web` (бот: кнопка «Открыть MiniApp» → `https://china.leanhustle.net`).
+- **Браузерная версия:** `https://china.leanhustle.net`, за Cloudflare. `leanhustle.ru`/`www` — только 301 на china (отдельный server в nginx, домен оплачен; в коде и .env его не использовать). nginx-сайт `leanhustle`: фронт → `127.0.0.1:3000`, **`/backend-api/` → `127.0.0.1:3002/api/`** (proxy_read_timeout 60s — держи долгие запросы < 60 с).
 - Не относится к проекту: `leanhustle.net` — статический сайт владельца (`/var/www/leanhustle.net`); `work.leanhustle.net` — `lh-workbot`.
 
 ## Сервер и деплой

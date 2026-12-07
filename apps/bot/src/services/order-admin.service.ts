@@ -150,7 +150,7 @@ export const POIZON_ANDROID_URL = 'https://china.leanhustle.net/poizon.apk';
 // channel (otherwise getChatMember fails).
 export const NEWS_CHANNEL_USERNAME = '@lh_poizon';
 export const NEWS_CHANNEL_URL = 'https://t.me/lh_poizon';
-const MINI_APP_URL = process.env.TELEGRAM_MINI_APP_URL || 'https://leanhustle.ru';
+const MINI_APP_URL = process.env.TELEGRAM_MINI_APP_URL || 'https://china.leanhustle.net';
 export const MANAGER_TELEGRAM_URL = 'https://t.me/lh_poizonmanager';
 
 // Social proof channels surfaced behind the "Отзывы" welcome button.

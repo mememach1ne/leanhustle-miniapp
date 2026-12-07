@@ -69,7 +69,7 @@ const askWebLoginConfirmation = async (ctx: BotContext, token: string) => {
     [
       '🔐 Вход на сайт LEAN HUSTLE POIZON',
       '',
-      'Подтвердите, что это вы сейчас входите на сайт china.leanhustle.net или leanhustle.ru.',
+      'Подтвердите, что это вы сейчас входите на сайт china.leanhustle.net.',
       '',
       '⚠️ Если вы не нажимали «Войти через Telegram» на сайте сами, а просто перешли по чужой ссылке — нажмите «Отмена». Иначе посторонний получит доступ к вашему аккаунту и заказам.',
     ].join('\n'),

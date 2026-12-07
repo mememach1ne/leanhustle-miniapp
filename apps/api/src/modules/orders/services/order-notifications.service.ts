@@ -368,7 +368,7 @@ export class OrderNotificationsService {
     carrier: DeliveryCarrier = 'cdek',
   ) {
     const miniAppUrl =
-      this.configService.get<string>('telegram.miniAppUrl') || 'https://leanhustle.ru';
+      this.configService.get<string>('telegram.miniAppUrl') || 'https://china.leanhustle.net';
     const rows: Array<Array<Record<string, unknown>>> = [];
 
     if (status === OrderStatus.DELIVERY_PAYMENT_PENDING && payUrl) {
@@ -609,7 +609,7 @@ export class OrderNotificationsService {
   async notifyUserText(userTelegramId: string, html: string, orderId?: string): Promise<void> {
     const botToken = this.configService.get<string>('telegram.botToken');
     if (!botToken) return;
-    const miniAppUrl = (this.configService.get<string>('telegram.miniAppUrl') || 'https://leanhustle.ru').replace(/\/$/, '');
+    const miniAppUrl = (this.configService.get<string>('telegram.miniAppUrl') || 'https://china.leanhustle.net').replace(/\/$/, '');
     await fetch(`https://api.telegram.org/bot${botToken}/sendMessage`, {
       method: 'POST',
       signal: AbortSignal.timeout(10_000),
