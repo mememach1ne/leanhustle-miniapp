@@ -310,34 +310,6 @@ export default function CatalogPage() {
             }}
           />
         </label>
-        {!hasFilters && !photo && sort === 'best' ? (
-          <button
-            type="button"
-            onClick={() => {
-              hapticImpact('light');
-              refreshFeed();
-              window.scrollTo({ top: 0, behavior: 'smooth' });
-            }}
-            aria-label="Обновить подборку"
-            title="Обновить подборку"
-            className="lg-chip grid h-[46px] w-[46px] shrink-0 place-items-center rounded-full text-[#cfd1d5] transition hover:text-[var(--accent)] active:scale-95 active:rotate-[-90deg] lg:h-[52px] lg:w-[52px]"
-          >
-            <svg
-              viewBox="0 0 24 24"
-              className="h-5 w-5"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            >
-              <path d="M20 11a8 8 0 0 0-14.3-4.9L4 8" />
-              <path d="M4 3v5h5" />
-              <path d="M4 13a8 8 0 0 0 14.3 4.9L20 16" />
-              <path d="M20 21v-5h-5" />
-            </svg>
-          </button>
-        ) : null}
         <CatalogHelpPopover
           isOpen={openDropdown === 'help'}
           onToggle={() => setOpenDropdown((prev) => (prev === 'help' ? null : 'help'))}
@@ -420,6 +392,35 @@ export default function CatalogPage() {
           isOpen={openDropdown === 'sort'}
           onToggle={() => setOpenDropdown((prev) => (prev === 'sort' ? null : 'sort'))}
         />
+        {/* «Обновить подборку» — next to «Для вас», which it renews. */}
+        {!hasFilters && sort === 'best' ? (
+          <button
+            type="button"
+            onClick={() => {
+              hapticImpact('light');
+              refreshFeed();
+              window.scrollTo({ top: 0, behavior: 'smooth' });
+            }}
+            aria-label="Обновить подборку"
+            title="Обновить подборку"
+            className="lg-surface grid h-[38px] w-[38px] shrink-0 place-items-center rounded-full text-[#cfd1d5] transition hover:text-[var(--accent)] active:scale-95 active:rotate-[-90deg]"
+          >
+            <svg
+              viewBox="0 0 24 24"
+              className="h-5 w-5"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            >
+              <path d="M20 11a8 8 0 0 0-14.3-4.9L4 8" />
+              <path d="M4 3v5h5" />
+              <path d="M4 13a8 8 0 0 0 14.3 4.9L20 16" />
+              <path d="M20 21v-5h-5" />
+            </svg>
+          </button>
+        ) : null}
       </div>
 
       {photo ? (
