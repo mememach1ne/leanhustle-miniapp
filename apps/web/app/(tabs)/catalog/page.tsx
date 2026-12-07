@@ -19,7 +19,8 @@ import { hapticImpact } from '../../../lib/telegram-web-app';
 import { useCatalogStore } from '../../../store/catalog-store';
 
 const PAGE_LIMIT = 30;
-const SEARCH_DEBOUNCE_MS = 500;
+/** The query goes to the server once typing pauses this long (Enter sends it at once). */
+const SEARCH_DEBOUNCE_MS = 800;
 /** While Poizon itself is searched in the background, page 1 is asked again this often. */
 const SEARCH_POLL_MS = 5000;
 const SEARCH_POLL_MAX = 10;
@@ -259,6 +260,13 @@ export default function CatalogPage() {
               setSearchText(event.target.value);
               if (photo) setPhoto(null);
             }}
+            onKeyDown={(event) => {
+              if (event.key === 'Enter') {
+                commitSearchQuery();
+                event.currentTarget.blur();
+              }
+            }}
+            enterKeyHint="search"
             placeholder="Название, бренд или артикул"
             className="min-w-0 flex-1 bg-transparent text-[15px] text-white outline-none placeholder:text-[var(--muted)]"
           />

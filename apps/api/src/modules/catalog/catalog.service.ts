@@ -10,6 +10,8 @@ import { CatalogSyncService } from './services/catalog-sync.service';
 /** Fewer local results than this → Poizon is searched too. */
 const LIVE_SEARCH_BELOW = 12;
 const LIVE_REPEAT_MS = 3 * 24 * 60 * 60 * 1000;
+/** Poizon is asked only once the client has stopped typing this long (no searches for «пухо»). */
+const LIVE_SETTLE_MS = 2500;
 
 /** The shop's category dropdown (CATALOG_TYPE_OPTIONS) → words in English titles. */
 const TYPE_FILTER_ALTS: Record<string, string[]> = {
@@ -83,6 +85,8 @@ export class CatalogService {
   private readonly catalogSyncService: CatalogSyncService;
   private readonly liveInFlight = new Set<string>();
   private readonly liveDone = new Map<string, number>();
+  /** Live search waiting for the client to stop typing — one per client, replaced by its next query. */
+  private readonly livePending = new Map<string, { key: string; timer: NodeJS.Timeout }>();
 
   constructor(
     @Inject(PrismaService) prisma: PrismaService,
@@ -155,6 +159,7 @@ export class CatalogService {
     sort: CatalogSortKey,
     pageInput: number,
     limitInput: number,
+    clientId?: string,
   ): Promise<CatalogListResponse> {
     const page = Math.max(1, Number(pageInput) || 1);
     const limit = Math.min(60, Math.max(1, Number(limitInput) || 30));
@@ -193,7 +198,9 @@ export class CatalogService {
       .trim();
     let searching = false;
     if (page === 1 && total < LIVE_SEARCH_BELOW && engineQuery) {
-      searching = this.startLiveSearch(engineQuery);
+      searching = clientId
+        ? this.scheduleLiveSearch(clientId, engineQuery)
+        : this.startLiveSearch(engineQuery);
     }
 
     return {
@@ -268,6 +275,27 @@ export class CatalogService {
    * query isn't repeated for 3 days; at most 3 run at once (the engine
    * serves one page at a time anyway).
    */
+  /**
+   * Live search after the client stops typing: each new query of the same
+   * client replaces the waiting one, so half-typed words never reach Poizon.
+   * The shop's follow-up poll for the same query keeps the waiting one.
+   */
+  private scheduleLiveSearch(clientId: string, engineQuery: string): boolean {
+    const key = engineQuery.toLowerCase();
+    if (this.liveInFlight.has(key)) return true;
+    const last = this.liveDone.get(key);
+    if (last && Date.now() - last < LIVE_REPEAT_MS) return false;
+    const pending = this.livePending.get(clientId);
+    if (pending?.key === key) return true;
+    if (pending) clearTimeout(pending.timer);
+    const timer = setTimeout(() => {
+      if (this.livePending.get(clientId)?.key === key) this.livePending.delete(clientId);
+      this.startLiveSearch(key);
+    }, LIVE_SETTLE_MS);
+    this.livePending.set(clientId, { key, timer });
+    return true;
+  }
+
   startLiveSearch(engineQuery: string): boolean {
     const key = engineQuery.toLowerCase();
     if (this.liveInFlight.has(key)) return true;

@@ -46,7 +46,10 @@ export class CatalogController {
 
   /** Фильтры/поиск — категория (тип) и/или свободный текст (в т.ч. бренд). */
   @Get('search')
-  async search(@Query() query: CatalogSearchQueryDto): Promise<CatalogListResponse> {
+  async search(
+    @CurrentUser() user: User,
+    @Query() query: CatalogSearchQueryDto,
+  ): Promise<CatalogListResponse> {
     return this.catalogService.search(
       query.brand,
       query.type,
@@ -54,6 +57,7 @@ export class CatalogController {
       query.sort ?? 'best',
       query.page ?? 1,
       query.limit ?? 30,
+      user.id,
     );
   }
 }

@@ -35,7 +35,12 @@ interface CatalogStoreState {
   commitSearchQuery: () => void;
   startInitialLoad: () => void;
   startLoadMore: () => void;
-  setPageResult: (items: CatalogProductDto[], page: number, hasMore: boolean, append: boolean) => void;
+  setPageResult: (
+    items: CatalogProductDto[],
+    page: number,
+    hasMore: boolean,
+    append: boolean,
+  ) => void;
   setError: (error: string) => void;
   setScrollY: (value: number) => void;
 }
@@ -64,6 +69,8 @@ export const useCatalogStore = create<CatalogStoreState>((set, get) => ({
 
   commitSearchQuery: () => {
     const trimmed = get().searchText.trim();
+    // One letter finds nothing useful — wait for the next one.
+    if (trimmed.length === 1) return;
     if (trimmed === get().debouncedQuery) return;
     set({ debouncedQuery: trimmed, ...resetFeedFields });
   },
