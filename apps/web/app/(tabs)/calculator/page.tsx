@@ -139,9 +139,7 @@ const MANUAL_REASON_COPY: Record<ManualReason, { title: string; text: string; re
   },
 };
 
-type ResolveFailure =
-  | { kind: 'input'; message: string }
-  | { kind: 'manual'; reason: ManualReason };
+type ResolveFailure = { kind: 'input'; message: string } | { kind: 'manual'; reason: ManualReason };
 
 /**
  * Classifies a failed /products/resolve call. The api tags failures with a
@@ -418,9 +416,7 @@ function CalculatorPageContent() {
       setCart(response);
       setAddedSkuId(pricing.dwSkuId);
       setCartMessage(
-        addQuantity === 1
-          ? 'Товар добавлен в корзину.'
-          : `В корзину добавлено: ${addQuantity} шт.`,
+        addQuantity === 1 ? 'Товар добавлен в корзину.' : `В корзину добавлено: ${addQuantity} шт.`,
       );
       hapticNotification('success');
     } catch (requestError) {
@@ -467,9 +463,7 @@ function CalculatorPageContent() {
       setCart(response);
       setAddedSkuId(manualId);
       setCartMessage(
-        addQuantity === 1
-          ? 'Товар добавлен в корзину.'
-          : `В корзину добавлено: ${addQuantity} шт.`,
+        addQuantity === 1 ? 'Товар добавлен в корзину.' : `В корзину добавлено: ${addQuantity} шт.`,
       );
       hapticNotification('success');
     } catch (requestError) {
@@ -500,8 +494,7 @@ function CalculatorPageContent() {
       hapticNotification('success');
     } catch (requestError) {
       setManagerRequestError(
-        extractAxiosMessage(requestError) ??
-          'Не удалось отправить запрос. Попробуйте позже.',
+        extractAxiosMessage(requestError) ?? 'Не удалось отправить запрос. Попробуйте позже.',
       );
       hapticNotification('error');
     } finally {
@@ -701,137 +694,154 @@ function CalculatorPageContent() {
       {/* === MANUAL FALLBACK MODE ===== */}
       {/* ============================== */}
       {manualMode ? (
-        <div className="space-y-4 lg:grid lg:grid-cols-[minmax(0,1fr)_440px] lg:items-start lg:gap-6 lg:space-y-0">
-          <SectionCard className="lg:sticky lg:top-6">
-            <p className="text-xs font-medium text-amber-200/90 lg:text-sm">{MANUAL_REASON_COPY[manualReason].title}</p>
-            <h3 className="mt-1 text-lg font-semibold text-white lg:mt-2 lg:text-2xl">Товар всё равно можно заказать</h3>
-            <p className="mt-1 text-sm text-[var(--muted)] lg:mt-2 lg:text-base lg:leading-7">
-              {MANUAL_REASON_COPY[manualReason].text}
-            </p>
-            {MANUAL_REASON_COPY[manualReason].retry ? (
-              <button
-                type="button"
-                onClick={handleResolveProduct}
-                className="mt-3 text-xs text-[var(--accent)] transition hover:underline"
-              >
-                Попробовать ещё раз
-              </button>
-            ) : null}
-          </SectionCard>
-
-          <div className="space-y-4">
-          <SectionCard>
-            <h3 className="text-lg font-semibold text-white">Посчитать самому</h3>
-            <p className="mt-1 text-sm text-[var(--muted)]">
-              Откройте товар в Poizon, выберите размер и перепишите цену.
-            </p>
-
-            {/* The price is the one thing to type — big and first */}
-            <div className="relative mt-4">
-              <input
-                type="number"
-                inputMode="decimal"
-                value={manualPriceYuan}
-                onChange={(e) => { setManualPriceYuan(e.target.value); clearManualPricing(); }}
-                placeholder="Цена"
-                aria-label="Цена на Poizon в юанях"
-                className="h-16 w-full rounded-[18px] border border-white/10 bg-white/5 pl-5 pr-12 text-2xl font-semibold text-white placeholder:text-base placeholder:font-normal placeholder:text-slate-500 focus:border-[var(--accent)] focus:outline-none"
-                min="1"
-                step="1"
-              />
-              <span className="pointer-events-none absolute right-5 top-1/2 -translate-y-1/2 text-xl font-semibold text-[var(--accent)]">
-                ¥
-              </span>
-            </div>
-
-            {/* What kind of item — one segmented row */}
-            <div className="mt-3 grid grid-cols-2 gap-1 rounded-[18px] bg-white/5 p-1 sm:grid-cols-4">
-              {CATEGORY_GROUPS.map((group) => {
-                const active = group.key === activeGroup?.key;
-                return (
+        <div className="space-y-4">
+          {/* One card: why (left) | the form (right) on desktop, stacked on phones */}
+          <SectionCard className="lg:p-7">
+            <div className="lg:grid lg:grid-cols-2">
+              <div className="lg:flex lg:flex-col lg:justify-center lg:border-r lg:border-white/10 lg:pr-8">
+                <p className="text-xs font-medium text-amber-200/90 lg:text-sm">
+                  {MANUAL_REASON_COPY[manualReason].title}
+                </p>
+                <h3 className="mt-1 text-lg font-semibold text-white lg:mt-2 lg:text-xl">
+                  Товар всё равно можно заказать
+                </h3>
+                <p className="mt-1 text-sm text-[var(--muted)] lg:mt-2 lg:text-base lg:leading-7">
+                  {MANUAL_REASON_COPY[manualReason].text}
+                </p>
+                {MANUAL_REASON_COPY[manualReason].retry ? (
                   <button
-                    key={group.key}
                     type="button"
-                    onClick={() => {
-                      setOpenGroupKey(group.key);
-                      if (!group.categories.includes(manualCategory as DeliveryCategory)) {
-                        setManualCategory(group.categories[0]);
-                        clearManualPricing();
-                      }
-                      hapticSelection();
-                    }}
-                    className={[
-                      'flex min-w-0 items-center justify-center gap-2 rounded-[14px] px-2 py-2.5 text-xs font-medium transition sm:flex-col sm:gap-1 sm:text-[11px]',
-                      active ? 'bg-[var(--accent)]/15 text-white' : 'text-[var(--muted)]',
-                    ].join(' ')}
+                    onClick={handleResolveProduct}
+                    className="mt-3 text-xs text-[var(--accent)] transition hover:underline"
                   >
-                    <CategoryGroupIcon group={group.key} active={active} />
-                    {group.label}
+                    Попробовать ещё раз
                   </button>
-                );
-              })}
-            </div>
-
-            {/* Size + exact type */}
-            <div
-              className={`mt-3 grid gap-2 ${activeGroup && activeGroup.categories.length > 1 ? 'grid-cols-[minmax(0,2fr)_minmax(0,3fr)]' : 'grid-cols-1'}`}
-            >
-              <input
-                type="text"
-                value={manualSize}
-                onChange={(e) => setManualSize(e.target.value)}
-                placeholder="Размер"
-                aria-label="Размер"
-                className={`${inputClass} h-12`}
-                maxLength={50}
-              />
-              {activeGroup && activeGroup.categories.length > 1 ? (
-                <div className="relative">
-                  <select
-                    value={manualCategory}
-                    onChange={(e) => { setManualCategory(e.target.value); clearManualPricing(); hapticSelection(); }}
-                    aria-label="Тип товара"
-                    className={`${inputClass} h-12 appearance-none truncate pr-9`}
-                  >
-                    {activeGroup.categories.map((cat) => (
-                      <option key={cat} value={cat} className="bg-[#16181c]">
-                        {getDeliveryCategoryLabel(cat)}
-                      </option>
-                    ))}
-                  </select>
-                  <svg
-                    viewBox="0 0 24 24"
-                    aria-hidden
-                    className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-white/40"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth={2}
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                  >
-                    <path d="m6 9 6 6 6-6" />
-                  </svg>
-                </div>
-              ) : null}
-            </div>
-            {manualCategory === 'OTHER' ? (
-              <p className="mt-2 text-xs text-[var(--muted)]">Доставку уточним после оформления.</p>
-            ) : null}
-
-            {pricingError ? (
-              <div className="mt-3">
-                <FeedbackMessage tone="error">{pricingError}</FeedbackMessage>
+                ) : null}
               </div>
-            ) : null}
 
-            <button
-              type="button"
-              onClick={handleManualCalculate}
-              disabled={isLoadingPricing || !manualPriceYuan}
-              className="mt-4 w-full rounded-full bg-[var(--accent)] px-4 py-3.5 text-sm font-semibold text-[var(--accent-ink)] transition-opacity disabled:cursor-not-allowed disabled:opacity-40"
-            >
-              {isLoadingPricing ? 'Считаем...' : 'Рассчитать стоимость'}
-            </button>
+              <div className="mt-5 border-t border-white/10 pt-5 lg:mt-0 lg:border-t-0 lg:pl-8 lg:pt-0">
+                <h3 className="text-lg font-semibold text-white">Посчитать самому</h3>
+                <p className="mt-1 text-sm text-[var(--muted)]">
+                  Откройте товар в Poizon, выберите размер и перепишите цену.
+                </p>
+
+                {/* The price is the one thing to type — big and first */}
+                <div className="relative mt-4">
+                  <input
+                    type="number"
+                    inputMode="decimal"
+                    value={manualPriceYuan}
+                    onChange={(e) => {
+                      setManualPriceYuan(e.target.value);
+                      clearManualPricing();
+                    }}
+                    placeholder="Цена"
+                    aria-label="Цена на Poizon в юанях"
+                    className="h-16 w-full rounded-[18px] border border-white/10 bg-white/5 pl-5 pr-12 text-2xl font-semibold text-white placeholder:text-base placeholder:font-normal placeholder:text-slate-500 focus:border-[var(--accent)] focus:outline-none"
+                    min="1"
+                    step="1"
+                  />
+                  <span className="pointer-events-none absolute right-5 top-1/2 -translate-y-1/2 text-xl font-semibold text-[var(--accent)]">
+                    ¥
+                  </span>
+                </div>
+
+                {/* What kind of item — one segmented row */}
+                <div className="mt-3 grid grid-cols-2 gap-1 rounded-[18px] bg-white/5 p-1 sm:grid-cols-4">
+                  {CATEGORY_GROUPS.map((group) => {
+                    const active = group.key === activeGroup?.key;
+                    return (
+                      <button
+                        key={group.key}
+                        type="button"
+                        onClick={() => {
+                          setOpenGroupKey(group.key);
+                          if (!group.categories.includes(manualCategory as DeliveryCategory)) {
+                            setManualCategory(group.categories[0]);
+                            clearManualPricing();
+                          }
+                          hapticSelection();
+                        }}
+                        className={[
+                          'flex min-w-0 items-center justify-center gap-2 rounded-[14px] px-2 py-2.5 text-xs font-medium transition sm:flex-col sm:gap-1 sm:text-[11px]',
+                          active ? 'bg-[var(--accent)]/15 text-white' : 'text-[var(--muted)]',
+                        ].join(' ')}
+                      >
+                        <CategoryGroupIcon group={group.key} active={active} />
+                        {group.label}
+                      </button>
+                    );
+                  })}
+                </div>
+
+                {/* Size + exact type */}
+                <div
+                  className={`mt-3 grid gap-2 ${activeGroup && activeGroup.categories.length > 1 ? 'grid-cols-[minmax(0,2fr)_minmax(0,3fr)]' : 'grid-cols-1'}`}
+                >
+                  <input
+                    type="text"
+                    value={manualSize}
+                    onChange={(e) => setManualSize(e.target.value)}
+                    placeholder="Размер"
+                    aria-label="Размер"
+                    className={`${inputClass} h-12`}
+                    maxLength={50}
+                  />
+                  {activeGroup && activeGroup.categories.length > 1 ? (
+                    <div className="relative">
+                      <select
+                        value={manualCategory}
+                        onChange={(e) => {
+                          setManualCategory(e.target.value);
+                          clearManualPricing();
+                          hapticSelection();
+                        }}
+                        aria-label="Тип товара"
+                        className={`${inputClass} h-12 appearance-none truncate pr-9`}
+                      >
+                        {activeGroup.categories.map((cat) => (
+                          <option key={cat} value={cat} className="bg-[#16181c]">
+                            {getDeliveryCategoryLabel(cat)}
+                          </option>
+                        ))}
+                      </select>
+                      <svg
+                        viewBox="0 0 24 24"
+                        aria-hidden
+                        className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-white/40"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth={2}
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                      >
+                        <path d="m6 9 6 6 6-6" />
+                      </svg>
+                    </div>
+                  ) : null}
+                </div>
+                {manualCategory === 'OTHER' ? (
+                  <p className="mt-2 text-xs text-[var(--muted)]">
+                    Доставку уточним после оформления.
+                  </p>
+                ) : null}
+
+                {pricingError ? (
+                  <div className="mt-3">
+                    <FeedbackMessage tone="error">{pricingError}</FeedbackMessage>
+                  </div>
+                ) : null}
+
+                <button
+                  type="button"
+                  onClick={handleManualCalculate}
+                  disabled={isLoadingPricing || !manualPriceYuan}
+                  className="mt-4 w-full rounded-full bg-[var(--accent)] px-4 py-3.5 text-sm font-semibold text-[var(--accent-ink)] transition-opacity disabled:cursor-not-allowed disabled:opacity-40"
+                >
+                  {isLoadingPricing ? 'Считаем...' : 'Рассчитать стоимость'}
+                </button>
+              </div>
+            </div>
           </SectionCard>
 
           {/* Manual pricing result */}
@@ -845,7 +855,11 @@ function CalculatorPageContent() {
                 <InfoRow label="Цена" value={`${manualPricing.priceYuan.toFixed(2)} CNY`} />
                 <div className="border-t border-white/5" />
                 <p className="text-xs text-[var(--muted)]">Выкуп товара (USD)</p>
-                <InfoRow label="Итог товара" value={`$${manualPricing.totalUsd.toFixed(2)}`} accent />
+                <InfoRow
+                  label="Итог товара"
+                  value={`$${manualPricing.totalUsd.toFixed(2)}`}
+                  accent
+                />
                 <div className="border-t border-white/5" />
                 <p className="text-xs text-[var(--muted)]">Доставка и пошлина (RUB)</p>
                 <InfoRow
@@ -873,7 +887,9 @@ function CalculatorPageContent() {
           {/* Help — quietly at the bottom */}
           <div className="px-1 text-center text-xs text-[var(--muted)]">
             {managerRequestSent ? (
-              <span className="text-emerald-200/80">Запрос отправлен — менеджер напишет вам в Telegram.</span>
+              <span className="text-emerald-200/80">
+                Запрос отправлен — менеджер напишет вам в Telegram.
+              </span>
             ) : (
               <>
                 Не нашли цену в Poizon?{' '}
@@ -887,8 +903,9 @@ function CalculatorPageContent() {
                 </button>
               </>
             )}
-            {managerRequestError ? <p className="mt-1 text-rose-300">{managerRequestError}</p> : null}
-          </div>
+            {managerRequestError ? (
+              <p className="mt-1 text-rose-300">{managerRequestError}</p>
+            ) : null}
           </div>
         </div>
       ) : null}
@@ -899,185 +916,202 @@ function CalculatorPageContent() {
       {product ? (
         <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_340px] lg:items-start lg:gap-6">
           <div className="space-y-4">
-          <ProductMiniCard
-            title={product.title}
-            subtitle={product.brand ?? 'Poizon'}
-            gallery={product.gallery.length > 0 ? product.gallery : undefined}
-            mainImage={product.mainImage}
-          />
+            <ProductMiniCard
+              title={product.title}
+              subtitle={product.brand ?? 'Poizon'}
+              gallery={product.gallery.length > 0 ? product.gallery : undefined}
+              mainImage={product.mainImage}
+            />
 
-          <SectionCard>
-            <div className="flex items-center justify-between gap-3">
-              <div>
-                <h3 className="text-lg font-semibold text-white">Варианты и цены</h3>
-                <p className="mt-2 text-sm text-[var(--muted)]">
-                  Доступно {product.availableSkus.length} из {product.skus.length}
-                </p>
+            <SectionCard>
+              <div className="flex items-center justify-between gap-3">
+                <div>
+                  <h3 className="text-lg font-semibold text-white">Варианты и цены</h3>
+                  <p className="mt-2 text-sm text-[var(--muted)]">
+                    Доступно {product.availableSkus.length} из {product.skus.length}
+                  </p>
+                </div>
+                <div className="flex items-center gap-2">
+                  {product.sizeChart ? (
+                    <button
+                      type="button"
+                      onClick={() => setIsSizeChartOpen(true)}
+                      className="rounded-full border border-white/10 bg-white/5 px-3 py-1 text-xs text-white transition active:scale-95"
+                    >
+                      Размерная сетка
+                    </button>
+                  ) : null}
+                  {isLoadingPricing ? (
+                    <span className="rounded-full border border-white/10 bg-white/5 px-3 py-1 text-xs text-slate-200">
+                      Считаем…
+                    </span>
+                  ) : null}
+                </div>
               </div>
-              <div className="flex items-center gap-2">
-                {product.sizeChart ? (
-                  <button
-                    type="button"
-                    onClick={() => setIsSizeChartOpen(true)}
-                    className="rounded-full border border-white/10 bg-white/5 px-3 py-1 text-xs text-white transition active:scale-95"
-                  >
-                    Размерная сетка
-                  </button>
-                ) : null}
-                {isLoadingPricing ? (
-                  <span className="rounded-full border border-white/10 bg-white/5 px-3 py-1 text-xs text-slate-200">
-                    Считаем…
-                  </span>
-                ) : null}
+
+              <div className="mt-4 grid grid-cols-2 gap-2">
+                {product.skus.map((sku) => {
+                  const isSelected = selectedSku?.dwSkuId === sku.dwSkuId;
+
+                  return (
+                    <button
+                      key={sku.dwSkuId}
+                      type="button"
+                      disabled={!sku.isAvailable}
+                      onClick={() => {
+                        selectSku(sku);
+                        hapticImpact('light');
+                      }}
+                      className={[
+                        'rounded-[20px] border px-4 py-3 text-left transition',
+                        sku.isAvailable
+                          ? isSelected
+                            ? 'border-[var(--accent)] bg-[var(--accent)] text-[var(--accent-ink)]'
+                            : 'border-white/10 bg-white/5 text-white'
+                          : 'cursor-not-allowed border-white/5 bg-white/[0.03] text-slate-500',
+                      ].join(' ')}
+                    >
+                      <div className="text-sm font-semibold">{sku.size}</div>
+                      <div className="mt-1 text-xs opacity-80">
+                        {sku.isAvailable ? formatYuan(sku.priceYuan) : 'Нет в наличии'}
+                      </div>
+                    </button>
+                  );
+                })}
               </div>
-            </div>
-
-            <div className="mt-4 grid grid-cols-2 gap-2">
-              {product.skus.map((sku) => {
-                const isSelected = selectedSku?.dwSkuId === sku.dwSkuId;
-
-                return (
-                  <button
-                    key={sku.dwSkuId}
-                    type="button"
-                    disabled={!sku.isAvailable}
-                    onClick={() => { selectSku(sku); hapticImpact('light'); }}
-                    className={[
-                      'rounded-[20px] border px-4 py-3 text-left transition',
-                      sku.isAvailable
-                        ? isSelected
-                          ? 'border-[var(--accent)] bg-[var(--accent)] text-[var(--accent-ink)]'
-                          : 'border-white/10 bg-white/5 text-white'
-                        : 'cursor-not-allowed border-white/5 bg-white/[0.03] text-slate-500',
-                    ].join(' ')}
-                  >
-                    <div className="text-sm font-semibold">{sku.size}</div>
-                    <div className="mt-1 text-xs opacity-80">
-                      {sku.isAvailable ? formatYuan(sku.priceYuan) : 'Нет в наличии'}
-                    </div>
-                  </button>
-                );
-              })}
-            </div>
-          </SectionCard>
+            </SectionCard>
           </div>
 
           <div className="mt-4 lg:mt-0 lg:sticky lg:top-6">
-          {selectedSku ? (
-            <>
-              <SectionCard>
-                <div className="flex items-start justify-between gap-3">
-                  <div>
-                    <h3 className="text-lg font-semibold text-white">Предварительный расчёт</h3>
-                    <p className="mt-2 text-sm leading-6 text-[var(--muted)]">
-                      Используются текущие настройки комиссии, доставки и пошлины из базы.
-                    </p>
+            {selectedSku ? (
+              <>
+                <SectionCard>
+                  <div className="flex items-start justify-between gap-3">
+                    <div>
+                      <h3 className="text-lg font-semibold text-white">Предварительный расчёт</h3>
+                      <p className="mt-2 text-sm leading-6 text-[var(--muted)]">
+                        Используются текущие настройки комиссии, доставки и пошлины из базы.
+                      </p>
+                    </div>
                   </div>
-                </div>
 
-                {isLoadingPricing ? (
-                  <div className="mt-4">
-                    <LoadingBlock
-                      title="Считаем стоимость"
-                      description="Готовим цену, доставку и пошлину для выбранного SKU."
-                    />
-                  </div>
-                ) : null}
+                  {isLoadingPricing ? (
+                    <div className="mt-4">
+                      <LoadingBlock
+                        title="Считаем стоимость"
+                        description="Готовим цену, доставку и пошлину для выбранного SKU."
+                      />
+                    </div>
+                  ) : null}
 
-                {pricingError ? <div className="mt-4"><FeedbackMessage tone="error">{pricingError}</FeedbackMessage></div> : null}
+                  {pricingError ? (
+                    <div className="mt-4">
+                      <FeedbackMessage tone="error">{pricingError}</FeedbackMessage>
+                    </div>
+                  ) : null}
+
+                  {pricing ? (
+                    <div className="mt-4 space-y-3">
+                      <InfoRow
+                        label={`Вариант: ${selectedSku.size}`}
+                        value={
+                          selectedSku.priceYuan ? `${selectedSku.priceYuan.toFixed(2)} CNY` : '—'
+                        }
+                      />
+                      <div className="border-t border-white/5" />
+                      <p className="text-xs text-[var(--muted)]">Выкуп товара (USD)</p>
+                      <InfoRow
+                        label="Итог товара"
+                        value={`$${pricing.totalUsd.toFixed(2)}`}
+                        accent
+                      />
+                      <div className="border-t border-white/5" />
+                      <p className="text-xs text-[var(--muted)]">Доставка и пошлина (RUB)</p>
+                      {pricing.weightPending ? (
+                        <div className="rounded-2xl border border-amber-300/20 bg-amber-400/10 px-4 py-3 text-xs leading-5 text-amber-100">
+                          Вес для этой категории ещё не определён. Менеджер уточнит стоимость
+                          доставки после получения товара. Можно добавить в корзину — итоговая сумма
+                          будет позже.
+                        </div>
+                      ) : (
+                        <>
+                          <InfoRow label="Примерная доставка" value={`${pricing.deliveryRub} ₽`} />
+                          <InfoRow
+                            label="Категория доставки"
+                            value={getDeliveryCategoryLabel(pricing.deliveryCategory)}
+                          />
+                          <InfoRow
+                            label="Примерный вес"
+                            value={`${pricing.estimatedWeightKg.toFixed(2)} кг`}
+                          />
+                        </>
+                      )}
+                      <DutyRow dutyRub={pricing.dutyRub} breakdown={pricing.dutyBreakdown} />
+                    </div>
+                  ) : null}
+                </SectionCard>
 
                 {pricing ? (
-                  <div className="mt-4 space-y-3">
-                    <InfoRow
-                      label={`Вариант: ${selectedSku.size}`}
-                      value={selectedSku.priceYuan ? `${selectedSku.priceYuan.toFixed(2)} CNY` : '—'}
-                    />
-                    <div className="border-t border-white/5" />
-                    <p className="text-xs text-[var(--muted)]">Выкуп товара (USD)</p>
-                    <InfoRow label="Итог товара" value={`$${pricing.totalUsd.toFixed(2)}`} accent />
-                    <div className="border-t border-white/5" />
-                    <p className="text-xs text-[var(--muted)]">Доставка и пошлина (RUB)</p>
-                    {pricing.weightPending ? (
-                      <div className="rounded-2xl border border-amber-300/20 bg-amber-400/10 px-4 py-3 text-xs leading-5 text-amber-100">
-                        Вес для этой категории ещё не определён. Менеджер уточнит стоимость
-                        доставки после получения товара. Можно добавить в корзину — итоговая
-                        сумма будет позже.
-                      </div>
-                    ) : (
-                      <>
-                        <InfoRow label="Примерная доставка" value={`${pricing.deliveryRub} ₽`} />
-                        <InfoRow
-                          label="Категория доставки"
-                          value={getDeliveryCategoryLabel(pricing.deliveryCategory)}
-                        />
-                        <InfoRow
-                          label="Примерный вес"
-                          value={`${pricing.estimatedWeightKg.toFixed(2)} кг`}
-                        />
-                      </>
-                    )}
-                    <DutyRow dutyRub={pricing.dutyRub} breakdown={pricing.dutyBreakdown} />
+                  <div className="mt-4 hidden lg:flex lg:items-center lg:gap-2">
+                    <div className="flex shrink-0 items-center rounded-full border border-white/10 bg-slate-950/40 p-0.5">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setAddQuantity((v) => Math.max(1, v - 1));
+                          hapticSelection();
+                        }}
+                        disabled={isAddingToCart || addQuantity <= 1}
+                        className="grid h-9 w-9 place-items-center rounded-full text-base font-semibold text-white transition disabled:opacity-35"
+                      >
+                        −
+                      </button>
+                      <span className="min-w-8 text-center text-sm font-semibold text-white">
+                        {addQuantity}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setAddQuantity((v) => Math.min(20, v + 1));
+                          hapticSelection();
+                        }}
+                        disabled={isAddingToCart}
+                        className="grid h-9 w-9 place-items-center rounded-full bg-white/10 text-base font-semibold text-white transition disabled:opacity-35"
+                      >
+                        +
+                      </button>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={handleAddToCart}
+                      disabled={isAddingToCart}
+                      className={[
+                        'flex-1 rounded-[16px] px-4 py-3 text-sm font-semibold transition disabled:opacity-50',
+                        addedSkuId === pricing.dwSkuId
+                          ? 'bg-emerald-400 text-slate-950'
+                          : 'bg-[var(--accent)] text-[var(--accent-ink)]',
+                      ].join(' ')}
+                    >
+                      {isAddingToCart
+                        ? 'Добавляем...'
+                        : addedSkuId === pricing.dwSkuId
+                          ? `Добавлено • ${addQuantity} шт.`
+                          : `В корзину • $${(pricing.totalUsd * addQuantity).toFixed(2)}`}
+                    </button>
                   </div>
                 ) : null}
-
-              </SectionCard>
-
-              {pricing ? (
-                <div className="mt-4 hidden lg:flex lg:items-center lg:gap-2">
-                  <div className="flex shrink-0 items-center rounded-full border border-white/10 bg-slate-950/40 p-0.5">
-                    <button
-                      type="button"
-                      onClick={() => { setAddQuantity((v) => Math.max(1, v - 1)); hapticSelection(); }}
-                      disabled={isAddingToCart || addQuantity <= 1}
-                      className="grid h-9 w-9 place-items-center rounded-full text-base font-semibold text-white transition disabled:opacity-35"
-                    >
-                      −
-                    </button>
-                    <span className="min-w-8 text-center text-sm font-semibold text-white">{addQuantity}</span>
-                    <button
-                      type="button"
-                      onClick={() => { setAddQuantity((v) => Math.min(20, v + 1)); hapticSelection(); }}
-                      disabled={isAddingToCart}
-                      className="grid h-9 w-9 place-items-center rounded-full bg-white/10 text-base font-semibold text-white transition disabled:opacity-35"
-                    >
-                      +
-                    </button>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={handleAddToCart}
-                    disabled={isAddingToCart}
-                    className={[
-                      'flex-1 rounded-[16px] px-4 py-3 text-sm font-semibold transition disabled:opacity-50',
-                      addedSkuId === pricing.dwSkuId
-                        ? 'bg-emerald-400 text-slate-950'
-                        : 'bg-[var(--accent)] text-[var(--accent-ink)]',
-                    ].join(' ')}
-                  >
-                    {isAddingToCart
-                      ? 'Добавляем...'
-                      : addedSkuId === pricing.dwSkuId
-                        ? `Добавлено • ${addQuantity} шт.`
-                        : `В корзину • $${(pricing.totalUsd * addQuantity).toFixed(2)}`}
-                  </button>
-                </div>
-              ) : null}
-            </>
-          ) : (
-            <EmptyState
-              title="Выберите размер"
-              description="Нажмите на доступный SKU, чтобы увидеть расчёт и добавить товар в корзину."
-            />
-          )}
+              </>
+            ) : (
+              <EmptyState
+                title="Выберите размер"
+                description="Нажмите на доступный SKU, чтобы увидеть расчёт и добавить товар в корзину."
+              />
+            )}
           </div>
         </div>
       ) : null}
 
       {isSizeChartOpen && product?.sizeChart ? (
-        <SizeChartModal
-          imageUrl={product.sizeChart}
-          onClose={() => setIsSizeChartOpen(false)}
-        />
+        <SizeChartModal imageUrl={product.sizeChart} onClose={() => setIsSizeChartOpen(false)} />
       ) : null}
 
       {/* --- Sticky footer: API mode (mobile only; desktop uses the buy-box) --- */}
@@ -1087,16 +1121,24 @@ function CalculatorPageContent() {
             <div className="flex shrink-0 items-center rounded-full border border-white/10 bg-slate-950/40 p-0.5">
               <button
                 type="button"
-                onClick={() => { setAddQuantity((v) => Math.max(1, v - 1)); hapticSelection(); }}
+                onClick={() => {
+                  setAddQuantity((v) => Math.max(1, v - 1));
+                  hapticSelection();
+                }}
                 disabled={isAddingToCart || addQuantity <= 1}
                 className="grid h-8 w-8 place-items-center rounded-full text-base font-semibold text-white transition disabled:opacity-35"
               >
                 −
               </button>
-              <span className="min-w-7 text-center text-sm font-semibold text-white">{addQuantity}</span>
+              <span className="min-w-7 text-center text-sm font-semibold text-white">
+                {addQuantity}
+              </span>
               <button
                 type="button"
-                onClick={() => { setAddQuantity((v) => Math.min(20, v + 1)); hapticSelection(); }}
+                onClick={() => {
+                  setAddQuantity((v) => Math.min(20, v + 1));
+                  hapticSelection();
+                }}
                 disabled={isAddingToCart}
                 className="grid h-8 w-8 place-items-center rounded-full bg-white/10 text-base font-semibold text-white transition disabled:opacity-35"
               >
@@ -1132,16 +1174,24 @@ function CalculatorPageContent() {
             <div className="flex shrink-0 items-center rounded-full border border-white/10 bg-slate-950/40 p-0.5">
               <button
                 type="button"
-                onClick={() => { setAddQuantity((v) => Math.max(1, v - 1)); hapticSelection(); }}
+                onClick={() => {
+                  setAddQuantity((v) => Math.max(1, v - 1));
+                  hapticSelection();
+                }}
                 disabled={isAddingToCart || addQuantity <= 1}
                 className="grid h-8 w-8 place-items-center rounded-full text-base font-semibold text-white transition disabled:opacity-35"
               >
                 −
               </button>
-              <span className="min-w-7 text-center text-sm font-semibold text-white">{addQuantity}</span>
+              <span className="min-w-7 text-center text-sm font-semibold text-white">
+                {addQuantity}
+              </span>
               <button
                 type="button"
-                onClick={() => { setAddQuantity((v) => Math.min(20, v + 1)); hapticSelection(); }}
+                onClick={() => {
+                  setAddQuantity((v) => Math.min(20, v + 1));
+                  hapticSelection();
+                }}
                 disabled={isAddingToCart}
                 className="grid h-8 w-8 place-items-center rounded-full bg-white/10 text-base font-semibold text-white transition disabled:opacity-35"
               >
