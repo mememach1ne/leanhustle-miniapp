@@ -20,7 +20,14 @@ export async function shrinkImage(file: File, max = 1024, quality = 0.82): Promi
     ctx.fillStyle = '#fff';
     ctx.fillRect(0, 0, canvas.width, canvas.height);
     ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-    return canvas.toDataURL('image/jpeg', quality);
+    // nginx takes up to 1 MB per request — keep the photo well under it.
+    let q = quality;
+    let data = canvas.toDataURL('image/jpeg', q);
+    while (data.length > 700_000 && q > 0.4) {
+      q -= 0.15;
+      data = canvas.toDataURL('image/jpeg', q);
+    }
+    return data;
   } finally {
     URL.revokeObjectURL(url);
   }
