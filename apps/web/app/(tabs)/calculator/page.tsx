@@ -472,6 +472,10 @@ function CalculatorPageContent() {
 
   const isResolveDisabled = isLoadingProduct || !link.trim();
 
+  const activeGroup =
+    CATEGORY_GROUPS.find((g) => g.key === openGroupKey) ??
+    CATEGORY_GROUPS.find((g) => g.categories.includes(manualCategory as DeliveryCategory));
+
   const inputClass =
     'w-full rounded-[16px] border border-white/10 bg-white/5 px-4 py-3 text-sm text-white placeholder:text-slate-500 focus:border-[var(--accent)] focus:outline-none';
 
@@ -663,46 +667,9 @@ function CalculatorPageContent() {
             <p className="text-xs font-medium text-amber-200/90">{MANUAL_REASON_COPY[manualReason].title}</p>
             <h3 className="mt-1 text-lg font-semibold text-white">Товар всё равно можно заказать</h3>
             <p className="mt-1 text-sm text-[var(--muted)]">{MANUAL_REASON_COPY[manualReason].text}</p>
-
-            {managerRequestSent ? (
-              <div className="mt-4 rounded-[16px] border border-emerald-300/20 bg-emerald-400/10 px-4 py-3 text-sm text-emerald-100">
-                Запрос отправлен. Менеджер посчитает товар и напишет вам в Telegram.
-              </div>
-            ) : (
-              <div className="mt-4 grid gap-2 sm:grid-cols-2">
-                <button
-                  type="button"
-                  onClick={handleManagerHelpRequest}
-                  disabled={isManagerRequesting || !link.trim()}
-                  className="rounded-[18px] bg-[var(--accent)] px-4 py-3 text-left text-[var(--accent-ink)] transition active:scale-[0.98] disabled:opacity-60"
-                >
-                  <span className="block text-sm font-semibold">
-                    {isManagerRequesting ? 'Отправляем…' : 'Попросить менеджера'}
-                  </span>
-                  <span className="mt-0.5 block text-xs opacity-80">
-                    Ничего вводить не нужно — пришлём расчёт в Telegram
-                  </span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    document.getElementById('manual-form')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-                    hapticSelection();
-                  }}
-                  className="rounded-[18px] border border-white/10 bg-white/5 px-4 py-3 text-left transition active:scale-[0.98]"
-                >
-                  <span className="block text-sm font-semibold text-white">Посчитать самому</span>
-                  <span className="mt-0.5 block text-xs text-[var(--muted)]">
-                    Нужна только цена в ¥ из приложения Poizon
-                  </span>
-                </button>
-              </div>
-            )}
-            {managerRequestError ? (
-              <div className="mt-3">
-                <FeedbackMessage tone="error">{managerRequestError}</FeedbackMessage>
-              </div>
-            ) : null}
+            <p className="mt-2 text-sm text-[var(--muted)]">
+              Посчитайте стоимость сами — это займёт минуту.
+            </p>
             {MANUAL_REASON_COPY[manualReason].retry ? (
               <button
                 type="button"
@@ -715,124 +682,128 @@ function CalculatorPageContent() {
           </SectionCard>
 
           <SectionCard>
-            <div id="manual-form" className="scroll-mt-4" />
             <h3 className="text-lg font-semibold text-white">Посчитать самому</h3>
-            <ol className="mt-3 space-y-2 text-sm text-[var(--muted)]">
+            <div className="mt-3 grid gap-2 sm:grid-cols-3">
               {[
-                'Откройте этот товар в приложении Poizon',
+                'Откройте товар в приложении Poizon',
                 'Выберите свой размер',
-                'Перепишите цену в ¥ — она под кнопкой покупки',
+                'Перепишите цену в ¥ под кнопкой покупки',
               ].map((step, index) => (
-                <li key={step} className="flex gap-3">
-                  <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[var(--accent)]/15 text-xs font-semibold text-[var(--accent)]">
+                <div
+                  key={step}
+                  className="flex items-start gap-2.5 rounded-[14px] border border-white/5 bg-white/[0.03] px-3 py-2.5"
+                >
+                  <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[var(--accent)]/15 text-[11px] font-semibold text-[var(--accent)]">
                     {index + 1}
                   </span>
-                  <span className="pt-0.5">{step}</span>
-                </li>
+                  <span className="text-xs leading-5 text-[var(--muted)]">{step}</span>
+                </div>
               ))}
-            </ol>
-            <p className="mt-2 text-xs text-amber-200/70">Цены в Poizon видны только после входа в приложение.</p>
+            </div>
+            <p className="mt-2 text-[11px] text-amber-200/70">Цены в Poizon видны только после входа в приложение.</p>
 
-            <div className="mt-4 space-y-3">
-              {/* Price */}
-              <div>
-                <label className="mb-1 block text-xs text-[var(--muted)]">Цена в юанях (¥)</label>
-                <input
-                  type="number"
-                  inputMode="decimal"
-                  value={manualPriceYuan}
-                  onChange={(e) => { setManualPriceYuan(e.target.value); clearManualPricing(); }}
-                  placeholder="Например: 899"
-                  className={inputClass}
-                  min="1"
-                  step="1"
-                />
+            {/* Category: groups as tiles, the chosen group's types as chips */}
+            <p className="mb-2 mt-5 text-xs font-medium text-white">Что за товар?</p>
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+              {CATEGORY_GROUPS.map((group) => {
+                const active = group.key === activeGroup?.key;
+                return (
+                  <button
+                    key={group.key}
+                    type="button"
+                    onClick={() => {
+                      setOpenGroupKey(group.key);
+                      if (!group.categories.includes(manualCategory as DeliveryCategory)) {
+                        setManualCategory(group.categories[0]);
+                        clearManualPricing();
+                      }
+                      hapticSelection();
+                    }}
+                    className={[
+                      'flex items-center gap-2 rounded-[16px] border px-3 py-3 text-left text-sm font-medium transition active:scale-[0.98]',
+                      active
+                        ? 'border-[var(--accent)] bg-[var(--accent)]/12 text-white'
+                        : 'border-white/10 bg-white/5 text-white/80',
+                    ].join(' ')}
+                  >
+                    <span className="text-lg leading-none">{group.emoji}</span>
+                    {group.label}
+                  </button>
+                );
+              })}
+            </div>
+            {activeGroup && activeGroup.categories.length > 1 ? (
+              <div className="mt-2 flex flex-wrap gap-1.5">
+                {activeGroup.categories.map((cat) => (
+                  <button
+                    key={cat}
+                    type="button"
+                    onClick={() => { setManualCategory(cat); clearManualPricing(); hapticSelection(); }}
+                    className={[
+                      'rounded-full border px-3 py-1.5 text-xs font-medium transition active:scale-95',
+                      manualCategory === cat
+                        ? 'border-[var(--accent)] bg-[var(--accent)] text-[var(--accent-ink)]'
+                        : 'border-white/10 bg-white/5 text-white/80',
+                    ].join(' ')}
+                  >
+                    {getDeliveryCategoryLabel(cat)}
+                  </button>
+                ))}
               </div>
+            ) : null}
+            {manualCategory === 'OTHER' ? (
+              <p className="mt-2 text-xs text-amber-200/70">Стоимость доставки уточним после оформления.</p>
+            ) : null}
 
-              {/* Size */}
+            {/* Size + price side by side */}
+            <div className="mt-5 grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)] gap-3">
               <div>
-                <label className="mb-1 block text-xs text-[var(--muted)]">Размер</label>
+                <label className="mb-1 block text-xs font-medium text-white">Размер</label>
                 <input
                   type="text"
                   value={manualSize}
                   onChange={(e) => setManualSize(e.target.value)}
-                  placeholder="Например: 42, M, 27cm"
-                  className={inputClass}
+                  placeholder={
+                    activeGroup?.key === 'footwear' ? '42' : activeGroup?.key === 'apparel' ? 'M' : 'Один'
+                  }
+                  className={`${inputClass} h-14 text-base`}
                   maxLength={50}
                 />
               </div>
-
-              {/* Category — two-step picker */}
               <div>
-                <label className="mb-2 block text-xs text-[var(--muted)]">Категория товара</label>
-
-                {openGroupKey === null ? (
-                  /* Step 1: choose group */
-                  <div className="grid grid-cols-2 gap-2">
-                    {CATEGORY_GROUPS.map((group) => (
-                      <button
-                        key={group.key}
-                        type="button"
-                        onClick={() => { setOpenGroupKey(group.key); hapticSelection(); }}
-                        className="rounded-[16px] border border-white/10 bg-white/5 px-4 py-3 text-left text-sm font-medium text-white transition active:scale-[0.98]"
-                      >
-                        {group.label}
-                      </button>
-                    ))}
-                  </div>
-                ) : (
-                  /* Step 2: choose subcategory */
-                  <>
-                    <button
-                      type="button"
-                      onClick={() => { setOpenGroupKey(null); hapticSelection(); }}
-                      className="mb-2 text-xs text-[var(--accent)] transition hover:underline"
-                    >
-                      ← Назад к категориям
-                    </button>
-
-                    <div className="grid grid-cols-2 gap-2">
-                      {CATEGORY_GROUPS.find((g) => g.key === openGroupKey)?.categories.map((cat) => (
-                        <button
-                          key={cat}
-                          type="button"
-                          onClick={() => { setManualCategory(cat); clearManualPricing(); hapticSelection(); }}
-                          className={[
-                            'rounded-[16px] border px-4 py-3 text-left text-sm font-medium transition active:scale-[0.98]',
-                            manualCategory === cat
-                              ? 'border-[var(--accent)] bg-[var(--accent)] text-[var(--accent-ink)]'
-                              : 'border-white/10 bg-white/5 text-white',
-                          ].join(' ')}
-                        >
-                          {getDeliveryCategoryLabel(cat)}
-                        </button>
-                      ))}
-                    </div>
-                  </>
-                )}
-
-                {/* Selected category display */}
-                {manualCategory ? (
-                  <p className="mt-2 text-xs text-[var(--muted)]">
-                    Выбрано: <span className="font-medium text-white">{getDeliveryCategoryLabel(manualCategory)}</span>
-                    {manualCategory === 'OTHER' ? (
-                      <span className="ml-1 text-amber-200/70">— стоимость доставки уточнит менеджер</span>
-                    ) : null}
-                  </p>
-                ) : null}
+                <label className="mb-1 block text-xs font-medium text-white">Цена на Poizon</label>
+                <div className="relative">
+                  <input
+                    type="number"
+                    inputMode="decimal"
+                    value={manualPriceYuan}
+                    onChange={(e) => { setManualPriceYuan(e.target.value); clearManualPricing(); }}
+                    placeholder="899"
+                    className={`${inputClass} h-14 pr-10 text-lg font-semibold`}
+                    min="1"
+                    step="1"
+                  />
+                  <span className="pointer-events-none absolute right-4 top-1/2 -translate-y-1/2 text-lg font-semibold text-[var(--accent)]">
+                    ¥
+                  </span>
+                </div>
               </div>
-
-              {pricingError ? <FeedbackMessage tone="error">{pricingError}</FeedbackMessage> : null}
-
-              <button
-                type="button"
-                onClick={handleManualCalculate}
-                disabled={isLoadingPricing || !manualPriceYuan}
-                className="w-full rounded-full bg-[var(--accent)] px-4 py-3 text-sm font-semibold text-[var(--accent-ink)] transition-opacity disabled:cursor-not-allowed disabled:opacity-50"
-              >
-                {isLoadingPricing ? 'Считаем...' : 'Рассчитать стоимость'}
-              </button>
             </div>
+
+            {pricingError ? (
+              <div className="mt-3">
+                <FeedbackMessage tone="error">{pricingError}</FeedbackMessage>
+              </div>
+            ) : null}
+
+            <button
+              type="button"
+              onClick={handleManualCalculate}
+              disabled={isLoadingPricing || !manualPriceYuan}
+              className="mt-5 w-full rounded-full bg-[var(--accent)] px-4 py-3.5 text-sm font-semibold text-[var(--accent-ink)] transition-opacity disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              {isLoadingPricing ? 'Считаем...' : 'Рассчитать стоимость'}
+            </button>
           </SectionCard>
 
           {/* Manual pricing result */}
@@ -871,6 +842,25 @@ function CalculatorPageContent() {
             </SectionCard>
           ) : null}
 
+          {/* Help — quietly at the bottom */}
+          <div className="px-1 text-center text-xs text-[var(--muted)]">
+            {managerRequestSent ? (
+              <span className="text-emerald-200/80">Запрос отправлен — менеджер напишет вам в Telegram.</span>
+            ) : (
+              <>
+                Не нашли цену в Poizon?{' '}
+                <button
+                  type="button"
+                  onClick={handleManagerHelpRequest}
+                  disabled={isManagerRequesting || !link.trim()}
+                  className="text-[var(--accent)] underline-offset-2 transition hover:underline disabled:opacity-50"
+                >
+                  {isManagerRequesting ? 'Отправляем…' : 'Попросите менеджера'}
+                </button>
+              </>
+            )}
+            {managerRequestError ? <p className="mt-1 text-rose-300">{managerRequestError}</p> : null}
+          </div>
         </div>
       ) : null}
 
