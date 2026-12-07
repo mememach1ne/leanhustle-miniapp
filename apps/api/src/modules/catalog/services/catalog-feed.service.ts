@@ -174,7 +174,7 @@ export class CatalogFeedService implements OnModuleInit {
 
   /**
    * «Новогодние находки» (New Year rail): Christmas editions, Year of the
-   * Horse / Chinese New Year collections, gift sets — each card tagged.
+   * Horse / Chinese New Year collections, gift sets (no labels on the cards).
    * Leans to the client's brands, different on every opening; filled up
    * with usual gift things (bags, caps, accessories) if there are few.
    */
@@ -222,17 +222,13 @@ export class CatalogFeedService implements OnModuleInit {
       picked = [...picked, ...extra].slice(0, limit);
     }
 
-    const tags = new Map(picked.map((i) => [i.spuId, i.festive?.tag]));
     const ids = picked.map((i) => i.spuId);
     const rows = await this.prisma.catalogProduct.findMany({ where: { spuId: { in: ids } } });
     const byId = new Map(rows.map((r) => [r.spuId, r]));
     const items = ids
       .map((id) => byId.get(id))
       .filter((r): r is NonNullable<typeof r> => Boolean(r))
-      .map((r) => {
-        const tag = tags.get(r.spuId);
-        return tag ? { ...mapCatalogProduct(r), tag } : mapCatalogProduct(r);
-      });
+      .map(mapCatalogProduct);
     return { items, page: 1, limit, total: items.length, hasMore: false };
   }
 

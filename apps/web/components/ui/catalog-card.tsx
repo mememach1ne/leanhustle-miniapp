@@ -43,10 +43,6 @@ export function CatalogCard({
           >
             {product.match === 'same' ? 'Совпадение' : 'Похоже'}
           </span>
-        ) : product.tag ? (
-          <span className="absolute left-2 top-2 rounded-full bg-[linear-gradient(135deg,#F7D88F,#E9B54A)] px-2 py-0.5 text-[10px] font-bold text-[#3a2a06] shadow-[0_2px_6px_rgba(0,0,0,0.25)]">
-            {product.tag}
-          </span>
         ) : null}
         <img
           src={product.imageUrl}
