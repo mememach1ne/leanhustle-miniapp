@@ -34,6 +34,8 @@ interface Identified {
   colorway: string | null;
   /** English words the title must contain, most specific first. */
   keywords: string[];
+  /** How titles name this kind of item: ["sneaker","shoes"], ["down jacket","puffer"]… — always required. */
+  type_words: string[];
   /** English query for Poizon search, ≤ 6 words. */
   query: string | null;
   /** Short Russian description: «Nike Dunk Low Panda». */
@@ -96,7 +98,11 @@ export class CatalogPhotoSearchService {
     // Most specific first; loosen (fewer words) until something is found.
     const local = async () => {
       for (let n = words.length; n >= 0; n--) {
-        const groups = [...brandGroup, ...words.slice(0, n).map((w) => [w])];
+        // Model words already pin the kind of item (many titles don't say «shoes»);
+        // with the brand alone, the kind of item must match.
+        const typeGroup =
+          n === 0 && what.type_words.length ? [what.type_words.map((w) => w.toLowerCase())] : [];
+        const groups = [...brandGroup, ...typeGroup, ...words.slice(0, n).map((w) => [w])];
         if (groups.length === 0) break;
         const { rows } = await this.catalog.searchRows(
           { groups, brand, article: null, maxUsd: null },
@@ -109,13 +115,7 @@ export class CatalogPhotoSearchService {
       }
       return [];
     };
-    let rows = await local();
-    if (rows.length < 4 && what.query) {
-      await this.catalog.liveSearchNow(what.query, LIVE_WAIT_MS);
-      rows = await local();
-    }
-
-    const items: CatalogProductDto[] = rows.map((row) => ({
+    const toDto = (row: Awaited<ReturnType<typeof local>>[number]): CatalogProductDto => ({
       spuId: row.spuId,
       title: row.title,
       article: row.article,
@@ -124,8 +124,27 @@ export class CatalogPhotoSearchService {
       priceCny: Number(row.priceCny),
       soldText: row.soldText,
       soldRank: row.soldRank,
-    }));
-    const ranked = items.length > 1 ? await this.rank(client, photo, items, spend) : items;
+    });
+
+    let rows = await local();
+    let searchedPoizon = false;
+    if (rows.length < 4 && what.query) {
+      await this.catalog.liveSearchNow(what.query, LIVE_WAIT_MS);
+      searchedPoizon = true;
+      rows = await local();
+    }
+    let ranked =
+      rows.length > 1 ? await this.rank(client, photo, rows.map(toDto), spend) : rows.map(toDto);
+    // Nothing is the same item — maybe Poizon has it and we don't yet.
+    if (!searchedPoizon && what.query && !ranked.some((r) => r.match === 'same')) {
+      await this.catalog.liveSearchNow(what.query, LIVE_WAIT_MS);
+      const again = await local();
+      if (again.some((r) => !rows.some((old) => old.spuId === r.spuId))) {
+        ranked = await this.rank(client, photo, again.map(toDto), spend);
+      }
+    }
+    // When something matches, the clearly different cards only get in the way.
+    if (ranked.some((r) => r.match)) ranked = ranked.filter((r) => r.match);
 
     const cost = spend.reduce((sum, [i, o]) => sum + (i * 0.1 + o * 0.5) / 1_000_000, 0);
     this.logger.log(
@@ -153,6 +172,8 @@ export class CatalogPhotoSearchService {
             'sneakers, clothing, bags, accessories, watches, perfume, electronics, toys.',
             'Identify the main item: brand, model, colorway. keywords: 1-4 English words that the product title',
             'would contain, most specific first (e.g. ["dunk","low","panda"] or ["nuptse","1996"]); do not repeat the brand.',
+            'type_words: 1-4 lowercase English words a title uses for this kind of item, e.g. ["sneaker","shoes","trainer"],',
+            '["down jacket","puffer","padded"], ["hoodie","sweatshirt"], ["bag","tote"], ["watch"].',
             'query: an English Poizon search query, at most 6 words ("Nike Dunk Low Panda").',
             'label: the item in short Russian or brand + model as people say it ("Nike Dunk Low Panda", "пуховик The North Face Nuptse").',
             'If the photo shows no product to buy, is_product false.',
@@ -167,10 +188,20 @@ export class CatalogPhotoSearchService {
           model: { type: ['string', 'null'] },
           colorway: { type: ['string', 'null'] },
           keywords: { type: 'array', items: { type: 'string' } },
+          type_words: { type: 'array', items: { type: 'string' } },
           query: { type: ['string', 'null'] },
           label: { type: ['string', 'null'] },
         },
-        required: ['is_product', 'brand', 'model', 'colorway', 'keywords', 'query', 'label'],
+        required: [
+          'is_product',
+          'brand',
+          'model',
+          'colorway',
+          'keywords',
+          'type_words',
+          'query',
+          'label',
+        ],
         additionalProperties: false,
       },
     );
