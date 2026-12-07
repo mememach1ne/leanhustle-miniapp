@@ -253,7 +253,17 @@ export class CatalogFeedService implements OnModuleInit {
       if (i < winter.length) festive.push(winter[i]);
     }
     // By taste (favourite brands come more often); only no brand twice in a row.
-    let picked = spread(festive.slice(0, limit * 3)).slice(0, limit);
+    // …but one brand family (Jordan is Nike) at most ~a third of the row.
+    const cap = Math.max(2, Math.ceil(limit * 0.35));
+    const perFamily = new Map<string, number>();
+    const capped = festive.filter((item) => {
+      const fam = item.brand === 'Jordan' ? 'Nike' : (item.brand ?? '');
+      const n = perFamily.get(fam) ?? 0;
+      if (n >= cap) return false;
+      perFamily.set(fam, n + 1);
+      return true;
+    });
+    let picked = spread(capped.slice(0, limit * 3)).slice(0, limit);
     if (picked.length < 12) {
       const have = new Set(picked.map((i) => i.spuId));
       const extra = pool
