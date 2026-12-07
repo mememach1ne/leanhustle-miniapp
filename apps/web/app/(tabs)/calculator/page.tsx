@@ -79,22 +79,24 @@ const validatePoizonLink = (rawLink: string): string | null => {
 /** Why the calculator fell back to manual entry — drives the banner copy. */
 type ManualReason = Exclude<ProductResolveErrorCode, 'LINK_UNRECOGNIZED'> | 'TIMEOUT';
 
-const MANUAL_REASON_COPY: Record<ManualReason, { title: string; text: string }> = {
+const MANUAL_REASON_COPY: Record<ManualReason, { title: string; text: string; retry?: boolean }> = {
   ENGINE_UNAVAILABLE: {
-    title: 'Не удалось получить данные о товаре автоматически',
-    text: 'Сервис цен Poizon временно недоступен. Вы можете указать данные вручную для расчёта или запросить помощь менеджера.',
+    title: 'Сервис цен Poizon сейчас не отвечает',
+    text: 'Обычно это ненадолго — попробуйте через пару минут. А заказать товар можно уже сейчас.',
+    retry: true,
   },
   PRODUCT_NOT_AVAILABLE: {
-    title: 'Этот товар не рассчитывается автоматически',
-    text: 'Poizon не отдаёт данные по этому товару для автоматического расчёта — такое бывает с отдельными позициями. Укажите данные вручную или напишите менеджеру — мы проверим и оформим заказ.',
+    title: 'Этот товар не считается автоматически',
+    text: 'Наш сервис видит не все карточки Poizon — это ограничение площадки, ссылка в порядке. Сам товар заказать можно.',
   },
   PRODUCT_UNPARSEABLE: {
-    title: 'Не получилось загрузить размеры и цены',
-    text: 'Такое бывает у товаров без стандартной размерной сетки или с нестандартной карточкой на Poizon. Укажите данные вручную или напишите менеджеру — мы проверим и оформим заказ.',
+    title: 'Этот товар не считается автоматически',
+    text: 'Наш сервис видит не все карточки Poizon — это ограничение площадки, ссылка в порядке. Сам товар заказать можно.',
   },
   TIMEOUT: {
     title: 'Poizon отвечает слишком долго',
-    text: 'Карточка товара грузится дольше обычного. Попробуйте отправить ссылку ещё раз через минуту — или укажите данные вручную либо напишите менеджеру.',
+    text: 'Попробуйте ещё раз через минуту. А заказать товар можно уже сейчас.',
+    retry: true,
   },
 };
 
@@ -161,7 +163,6 @@ function CalculatorPageContent() {
   const [manualSize, setManualSize] = useState('');
   const [manualCategory, setManualCategory] = useState<string>('SNEAKERS');
   const [openGroupKey, setOpenGroupKey] = useState<string | null>(null);
-  const [isPriceHelpOpen, setIsPriceHelpOpen] = useState(false);
   const [isManagerRequesting, setIsManagerRequesting] = useState(false);
   const [managerRequestSent, setManagerRequestSent] = useState(false);
   const [managerRequestError, setManagerRequestError] = useState<string | null>(null);
@@ -659,21 +660,78 @@ function CalculatorPageContent() {
       {manualMode ? (
         <div className="space-y-4">
           <SectionCard>
-            <div className="rounded-[16px] border border-amber-300/20 bg-amber-400/10 px-4 py-3">
-              <p className="text-sm font-medium text-amber-100">
-                {MANUAL_REASON_COPY[manualReason].title}
-              </p>
-              <p className="mt-1 text-xs text-amber-200/70">
-                {MANUAL_REASON_COPY[manualReason].text}
-              </p>
-            </div>
+            <p className="text-xs font-medium text-amber-200/90">{MANUAL_REASON_COPY[manualReason].title}</p>
+            <h3 className="mt-1 text-lg font-semibold text-white">Товар всё равно можно заказать</h3>
+            <p className="mt-1 text-sm text-[var(--muted)]">{MANUAL_REASON_COPY[manualReason].text}</p>
+
+            {managerRequestSent ? (
+              <div className="mt-4 rounded-[16px] border border-emerald-300/20 bg-emerald-400/10 px-4 py-3 text-sm text-emerald-100">
+                Запрос отправлен. Менеджер посчитает товар и напишет вам в Telegram.
+              </div>
+            ) : (
+              <div className="mt-4 grid gap-2 sm:grid-cols-2">
+                <button
+                  type="button"
+                  onClick={handleManagerHelpRequest}
+                  disabled={isManagerRequesting || !link.trim()}
+                  className="rounded-[18px] bg-[var(--accent)] px-4 py-3 text-left text-[var(--accent-ink)] transition active:scale-[0.98] disabled:opacity-60"
+                >
+                  <span className="block text-sm font-semibold">
+                    {isManagerRequesting ? 'Отправляем…' : 'Попросить менеджера'}
+                  </span>
+                  <span className="mt-0.5 block text-xs opacity-80">
+                    Ничего вводить не нужно — пришлём расчёт в Telegram
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    document.getElementById('manual-form')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                    hapticSelection();
+                  }}
+                  className="rounded-[18px] border border-white/10 bg-white/5 px-4 py-3 text-left transition active:scale-[0.98]"
+                >
+                  <span className="block text-sm font-semibold text-white">Посчитать самому</span>
+                  <span className="mt-0.5 block text-xs text-[var(--muted)]">
+                    Нужна только цена в ¥ из приложения Poizon
+                  </span>
+                </button>
+              </div>
+            )}
+            {managerRequestError ? (
+              <div className="mt-3">
+                <FeedbackMessage tone="error">{managerRequestError}</FeedbackMessage>
+              </div>
+            ) : null}
+            {MANUAL_REASON_COPY[manualReason].retry ? (
+              <button
+                type="button"
+                onClick={handleResolveProduct}
+                className="mt-3 text-xs text-[var(--accent)] transition hover:underline"
+              >
+                Попробовать ещё раз
+              </button>
+            ) : null}
           </SectionCard>
 
           <SectionCard>
-            <h3 className="text-lg font-semibold text-white">Ручной расчёт</h3>
-            <p className="mt-1 text-sm text-[var(--muted)]">
-              Укажите цену, размер и категорию товара для расчёта стоимости.
-            </p>
+            <div id="manual-form" className="scroll-mt-4" />
+            <h3 className="text-lg font-semibold text-white">Посчитать самому</h3>
+            <ol className="mt-3 space-y-2 text-sm text-[var(--muted)]">
+              {[
+                'Откройте этот товар в приложении Poizon',
+                'Выберите свой размер',
+                'Перепишите цену в ¥ — она под кнопкой покупки',
+              ].map((step, index) => (
+                <li key={step} className="flex gap-3">
+                  <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[var(--accent)]/15 text-xs font-semibold text-[var(--accent)]">
+                    {index + 1}
+                  </span>
+                  <span className="pt-0.5">{step}</span>
+                </li>
+              ))}
+            </ol>
+            <p className="mt-2 text-xs text-amber-200/70">Цены в Poizon видны только после входа в приложение.</p>
 
             <div className="mt-4 space-y-3">
               {/* Price */}
@@ -689,28 +747,6 @@ function CalculatorPageContent() {
                   min="1"
                   step="1"
                 />
-
-                <button
-                  type="button"
-                  onClick={() => setIsPriceHelpOpen(!isPriceHelpOpen)}
-                  className="mt-2 text-xs text-[var(--accent)] transition hover:underline"
-                >
-                  {isPriceHelpOpen ? 'Скрыть' : 'Где найти цену?'}
-                </button>
-
-                {isPriceHelpOpen ? (
-                  <div className="mt-2 rounded-[16px] border border-white/10 bg-white/5 px-4 py-3 text-xs leading-5 text-[var(--muted)]">
-                    <p className="font-medium text-white">Как найти цену в Poizon:</p>
-                    <ol className="mt-1 list-inside list-decimal space-y-1">
-                      <li>Откройте товар в приложении Poizon</li>
-                      <li>Выберите нужный размер</li>
-                      <li>Цена отображается в ¥ под кнопкой покупки</li>
-                    </ol>
-                    <p className="mt-2 text-amber-200/70">
-                      Важно: для просмотра цен нужна авторизация в приложении Poizon.
-                    </p>
-                  </div>
-                ) : null}
               </div>
 
               {/* Size */}
@@ -835,35 +871,6 @@ function CalculatorPageContent() {
             </SectionCard>
           ) : null}
 
-          {/* Manager help section */}
-          <SectionCard>
-            <h3 className="text-sm font-semibold text-white">Не знаете цену или размер?</h3>
-            <p className="mt-1 text-xs text-[var(--muted)]">
-              Менеджер найдёт нужную информацию и свяжется с вами в Telegram.
-            </p>
-
-            {managerRequestSent ? (
-              <div className="mt-3 rounded-[16px] border border-emerald-300/20 bg-emerald-400/10 px-4 py-3 text-sm text-emerald-100">
-                Запрос отправлен! Менеджер скоро свяжется с вами.
-              </div>
-            ) : (
-              <>
-                {managerRequestError ? (
-                  <div className="mt-3">
-                    <FeedbackMessage tone="error">{managerRequestError}</FeedbackMessage>
-                  </div>
-                ) : null}
-                <button
-                  type="button"
-                  onClick={handleManagerHelpRequest}
-                  disabled={isManagerRequesting || !link.trim()}
-                  className="mt-3 w-full rounded-[18px] border border-white/10 bg-white/5 px-4 py-3 text-sm font-semibold text-white transition hover:bg-white/10 disabled:opacity-50"
-                >
-                  {isManagerRequesting ? 'Отправляем...' : 'Уточнить у менеджера'}
-                </button>
-              </>
-            )}
-          </SectionCard>
         </div>
       ) : null}
 
