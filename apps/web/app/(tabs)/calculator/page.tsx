@@ -76,6 +76,45 @@ const validatePoizonLink = (rawLink: string): string | null => {
   return null;
 };
 
+/** Line icons for the item groups (no emoji in the UI). */
+function CategoryGroupIcon({ group, active }: { group: string; active: boolean }) {
+  const paths: Record<string, React.ReactNode> = {
+    footwear: (
+      <>
+        <path d="M2.5 15.5V9.8l2.2-.8 3.6 2.2 1.8-1.4 1.3 1.6c1.3 1.3 3.1 2 5 2.1l2.6.2c1.4.1 2.5 1.2 2.5 2.6v.2H2.5Z" />
+        <path d="M2.5 18.5h19" />
+      </>
+    ),
+    apparel: <path d="M8.5 4 4 6.2l1.6 3.6 2-.8V20h8.8V9l2 .8L20 6.2 15.5 4a3.6 3.6 0 0 1-7 0Z" />,
+    accessories: (
+      <>
+        <path d="M5 8.5h14l-1.1 11.5H6.1L5 8.5Z" />
+        <path d="M9 8.5V7a3 3 0 0 1 6 0v1.5" />
+      </>
+    ),
+    other: (
+      <>
+        <path d="m12 3 8 4.5v9L12 21l-8-4.5v-9L12 3Z" />
+        <path d="m4 7.5 8 4.5 8-4.5M12 12v9" />
+      </>
+    ),
+  };
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      aria-hidden
+      className={`h-5 w-5 ${active ? 'text-[var(--accent)]' : 'text-white/50'}`}
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={1.6}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      {paths[group] ?? paths.other}
+    </svg>
+  );
+}
+
 /** Why the calculator fell back to manual entry — drives the banner copy. */
 type ManualReason = Exclude<ProductResolveErrorCode, 'LINK_UNRECOGNIZED'> | 'TIMEOUT';
 
@@ -667,9 +706,6 @@ function CalculatorPageContent() {
             <p className="text-xs font-medium text-amber-200/90">{MANUAL_REASON_COPY[manualReason].title}</p>
             <h3 className="mt-1 text-lg font-semibold text-white">Товар всё равно можно заказать</h3>
             <p className="mt-1 text-sm text-[var(--muted)]">{MANUAL_REASON_COPY[manualReason].text}</p>
-            <p className="mt-2 text-sm text-[var(--muted)]">
-              Посчитайте стоимость сами — это займёт минуту.
-            </p>
             {MANUAL_REASON_COPY[manualReason].retry ? (
               <button
                 type="button"
@@ -683,28 +719,30 @@ function CalculatorPageContent() {
 
           <SectionCard>
             <h3 className="text-lg font-semibold text-white">Посчитать самому</h3>
-            <div className="mt-3 grid gap-2 sm:grid-cols-3">
-              {[
-                'Откройте товар в приложении Poizon',
-                'Выберите свой размер',
-                'Перепишите цену в ¥ под кнопкой покупки',
-              ].map((step, index) => (
-                <div
-                  key={step}
-                  className="flex items-start gap-2.5 rounded-[14px] border border-white/5 bg-white/[0.03] px-3 py-2.5"
-                >
-                  <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[var(--accent)]/15 text-[11px] font-semibold text-[var(--accent)]">
-                    {index + 1}
-                  </span>
-                  <span className="text-xs leading-5 text-[var(--muted)]">{step}</span>
-                </div>
-              ))}
-            </div>
-            <p className="mt-2 text-[11px] text-amber-200/70">Цены в Poizon видны только после входа в приложение.</p>
+            <p className="mt-1 text-sm text-[var(--muted)]">
+              Откройте товар в Poizon, выберите размер и перепишите цену.
+            </p>
 
-            {/* Category: groups as tiles, the chosen group's types as chips */}
-            <p className="mb-2 mt-5 text-xs font-medium text-white">Что за товар?</p>
-            <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+            {/* The price is the one thing to type — big and first */}
+            <div className="relative mt-4">
+              <input
+                type="number"
+                inputMode="decimal"
+                value={manualPriceYuan}
+                onChange={(e) => { setManualPriceYuan(e.target.value); clearManualPricing(); }}
+                placeholder="Цена"
+                aria-label="Цена на Poizon в юанях"
+                className="h-16 w-full rounded-[18px] border border-white/10 bg-white/5 pl-5 pr-12 text-2xl font-semibold text-white placeholder:text-base placeholder:font-normal placeholder:text-slate-500 focus:border-[var(--accent)] focus:outline-none"
+                min="1"
+                step="1"
+              />
+              <span className="pointer-events-none absolute right-5 top-1/2 -translate-y-1/2 text-xl font-semibold text-[var(--accent)]">
+                ¥
+              </span>
+            </div>
+
+            {/* What kind of item — one segmented row */}
+            <div className="mt-3 grid grid-cols-4 gap-1 rounded-[18px] bg-white/5 p-1">
               {CATEGORY_GROUPS.map((group) => {
                 const active = group.key === activeGroup?.key;
                 return (
@@ -720,75 +758,60 @@ function CalculatorPageContent() {
                       hapticSelection();
                     }}
                     className={[
-                      'flex items-center gap-2 rounded-[16px] border px-3 py-3 text-left text-sm font-medium transition active:scale-[0.98]',
-                      active
-                        ? 'border-[var(--accent)] bg-[var(--accent)]/12 text-white'
-                        : 'border-white/10 bg-white/5 text-white/80',
+                      'flex flex-col items-center gap-1 rounded-[14px] py-2.5 text-[11px] font-medium transition',
+                      active ? 'bg-[var(--accent)]/15 text-white' : 'text-[var(--muted)]',
                     ].join(' ')}
                   >
-                    <span className="text-lg leading-none">{group.emoji}</span>
+                    <CategoryGroupIcon group={group.key} active={active} />
                     {group.label}
                   </button>
                 );
               })}
             </div>
-            {activeGroup && activeGroup.categories.length > 1 ? (
-              <div className="mt-2 flex flex-wrap gap-1.5">
-                {activeGroup.categories.map((cat) => (
-                  <button
-                    key={cat}
-                    type="button"
-                    onClick={() => { setManualCategory(cat); clearManualPricing(); hapticSelection(); }}
-                    className={[
-                      'rounded-full border px-3 py-1.5 text-xs font-medium transition active:scale-95',
-                      manualCategory === cat
-                        ? 'border-[var(--accent)] bg-[var(--accent)] text-[var(--accent-ink)]'
-                        : 'border-white/10 bg-white/5 text-white/80',
-                    ].join(' ')}
-                  >
-                    {getDeliveryCategoryLabel(cat)}
-                  </button>
-                ))}
-              </div>
-            ) : null}
-            {manualCategory === 'OTHER' ? (
-              <p className="mt-2 text-xs text-amber-200/70">Стоимость доставки уточним после оформления.</p>
-            ) : null}
 
-            {/* Size + price side by side */}
-            <div className="mt-5 grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)] gap-3">
-              <div>
-                <label className="mb-1 block text-xs font-medium text-white">Размер</label>
-                <input
-                  type="text"
-                  value={manualSize}
-                  onChange={(e) => setManualSize(e.target.value)}
-                  placeholder={
-                    activeGroup?.key === 'footwear' ? '42' : activeGroup?.key === 'apparel' ? 'M' : 'Один'
-                  }
-                  className={`${inputClass} h-14 text-base`}
-                  maxLength={50}
-                />
-              </div>
-              <div>
-                <label className="mb-1 block text-xs font-medium text-white">Цена на Poizon</label>
+            {/* Size + exact type */}
+            <div className={`mt-3 grid gap-2 ${activeGroup && activeGroup.categories.length > 1 ? 'grid-cols-2' : 'grid-cols-1'}`}>
+              <input
+                type="text"
+                value={manualSize}
+                onChange={(e) => setManualSize(e.target.value)}
+                placeholder="Размер"
+                aria-label="Размер"
+                className={`${inputClass} h-12`}
+                maxLength={50}
+              />
+              {activeGroup && activeGroup.categories.length > 1 ? (
                 <div className="relative">
-                  <input
-                    type="number"
-                    inputMode="decimal"
-                    value={manualPriceYuan}
-                    onChange={(e) => { setManualPriceYuan(e.target.value); clearManualPricing(); }}
-                    placeholder="899"
-                    className={`${inputClass} h-14 pr-10 text-lg font-semibold`}
-                    min="1"
-                    step="1"
-                  />
-                  <span className="pointer-events-none absolute right-4 top-1/2 -translate-y-1/2 text-lg font-semibold text-[var(--accent)]">
-                    ¥
-                  </span>
+                  <select
+                    value={manualCategory}
+                    onChange={(e) => { setManualCategory(e.target.value); clearManualPricing(); hapticSelection(); }}
+                    aria-label="Тип товара"
+                    className={`${inputClass} h-12 appearance-none pr-9`}
+                  >
+                    {activeGroup.categories.map((cat) => (
+                      <option key={cat} value={cat} className="bg-[#16181c]">
+                        {getDeliveryCategoryLabel(cat)}
+                      </option>
+                    ))}
+                  </select>
+                  <svg
+                    viewBox="0 0 24 24"
+                    aria-hidden
+                    className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-white/40"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth={2}
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  >
+                    <path d="m6 9 6 6 6-6" />
+                  </svg>
                 </div>
-              </div>
+              ) : null}
             </div>
+            {manualCategory === 'OTHER' ? (
+              <p className="mt-2 text-xs text-[var(--muted)]">Доставку уточним после оформления.</p>
+            ) : null}
 
             {pricingError ? (
               <div className="mt-3">
@@ -800,7 +823,7 @@ function CalculatorPageContent() {
               type="button"
               onClick={handleManualCalculate}
               disabled={isLoadingPricing || !manualPriceYuan}
-              className="mt-5 w-full rounded-full bg-[var(--accent)] px-4 py-3.5 text-sm font-semibold text-[var(--accent-ink)] transition-opacity disabled:cursor-not-allowed disabled:opacity-50"
+              className="mt-4 w-full rounded-full bg-[var(--accent)] px-4 py-3.5 text-sm font-semibold text-[var(--accent-ink)] transition-opacity disabled:cursor-not-allowed disabled:opacity-40"
             >
               {isLoadingPricing ? 'Считаем...' : 'Рассчитать стоимость'}
             </button>
