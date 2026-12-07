@@ -4,6 +4,7 @@ import type { User } from '@prisma/client';
 
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
+import { UserTasteService } from '../catalog/services/user-taste.service';
 import { ResolveProductDto } from './dto/resolve-product.dto';
 import { ProductsService } from './products.service';
 
@@ -12,7 +13,10 @@ import { ProductsService } from './products.service';
 export class ProductsController {
   private readonly productsService: ProductsService;
 
-  constructor(@Inject(ProductsService) productsService: ProductsService) {
+  constructor(
+    @Inject(ProductsService) productsService: ProductsService,
+    @Inject(UserTasteService) private readonly taste: UserTasteService,
+  ) {
     this.productsService = productsService;
   }
 
@@ -23,7 +27,9 @@ export class ProductsController {
     @Body() dto: ResolveProductDto,
     @CurrentUser() user: User,
   ): Promise<DewuResolvedProduct> {
-    return this.productsService.resolveProduct(dto, user);
+    const product = await this.productsService.resolveProduct(dto, user);
+    this.taste.recordView(user.id, product);
+    return product;
   }
 
   /** Opens a card from the "Магазин" storefront — spuId is already known, no link to parse. */
@@ -32,6 +38,8 @@ export class ProductsController {
     @Param('spuId') spuId: string,
     @CurrentUser() user: User,
   ): Promise<DewuResolvedProduct> {
-    return this.productsService.resolveBySpuId(spuId, user);
+    const product = await this.productsService.resolveBySpuId(spuId, user);
+    this.taste.recordView(user.id, product);
+    return product;
   }
 }

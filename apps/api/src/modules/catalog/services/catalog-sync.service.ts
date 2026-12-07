@@ -8,6 +8,7 @@ import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../../prisma/prisma.service';
 import { SettingsService } from '../../settings/settings.service';
 import { detectBrand } from '../data/catalog-brands';
+import { detectAudience, detectItemType } from '../data/catalog-item-type';
 import {
   CatalogEngineClientService,
   type CatalogEngineItem,
@@ -260,6 +261,8 @@ export class CatalogSyncService {
       title: item.title,
       article: item.article ?? null,
       brand: detectBrand(item.title),
+      itemType: detectItemType(item.title),
+      audience: detectAudience(item.title),
       imageUrl: item.image,
       priceCny,
       priceUsd,

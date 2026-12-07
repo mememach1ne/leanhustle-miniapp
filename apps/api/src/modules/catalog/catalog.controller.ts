@@ -39,9 +39,19 @@ export class CatalogController {
     return this.photoSearch.search(user.id, dto.image);
   }
 
+  /** Shop opening feed; with `seed` (new on every opening) — the client's own «Для вас». */
   @Get()
-  async list(@Query() query: CatalogQueryDto): Promise<CatalogListResponse> {
-    return this.catalogService.list(query.page ?? 1, query.limit ?? 30, query.sort ?? 'best');
+  async list(
+    @CurrentUser() user: User,
+    @Query() query: CatalogQueryDto,
+  ): Promise<CatalogListResponse> {
+    return this.catalogService.list(
+      query.page ?? 1,
+      query.limit ?? 30,
+      query.sort ?? 'best',
+      user.id,
+      query.seed,
+    );
   }
 
   /** Фильтры/поиск — категория (тип) и/или свободный текст (в т.ч. бренд). */

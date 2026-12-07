@@ -1,6 +1,6 @@
 import type { CatalogSortKey } from '@lean-poizon/shared';
 import { Transform } from 'class-transformer';
-import { IsIn, IsInt, IsOptional, Max, Min } from 'class-validator';
+import { IsIn, IsInt, IsOptional, IsString, Matches, Max, Min } from 'class-validator';
 
 export class CatalogQueryDto {
   @IsOptional()
@@ -19,4 +19,10 @@ export class CatalogQueryDto {
   @IsOptional()
   @IsIn(['best', 'price_asc', 'price_desc'])
   sort?: CatalogSortKey = 'best';
+
+  /** Random per shop opening — keeps one «Для вас» order while scrolling. */
+  @IsOptional()
+  @IsString()
+  @Matches(/^[a-z0-9]{4,16}$/i)
+  seed?: string;
 }

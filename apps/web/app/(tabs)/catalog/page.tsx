@@ -75,6 +75,7 @@ export default function CatalogPage() {
   const isLoadingMore = useCatalogStore((state) => state.isLoadingMore);
   const hasFetchedOnce = useCatalogStore((state) => state.hasFetchedOnce);
   const scrollY = useCatalogStore((state) => state.scrollY);
+  const feedSeed = useCatalogStore((state) => state.feedSeed);
   const setType = useCatalogStore((state) => state.setType);
   const setSort = useCatalogStore((state) => state.setSort);
   const setSearchText = useCatalogStore((state) => state.setSearchText);
@@ -106,7 +107,12 @@ export default function CatalogPage() {
               page: targetPage,
               limit: PAGE_LIMIT,
             })
-          : await catalogApi.list({ page: targetPage, limit: PAGE_LIMIT, sort });
+          : await catalogApi.list({
+              page: targetPage,
+              limit: PAGE_LIMIT,
+              sort,
+              seed: sort === 'best' ? feedSeed : undefined,
+            });
         if (requestId !== requestIdRef.current) return;
         setPageResult(response.items, targetPage, response.hasMore, targetPage > 1);
         if (targetPage === 1) {
@@ -130,6 +136,7 @@ export default function CatalogPage() {
       selectedType,
       debouncedQuery,
       sort,
+      feedSeed,
       startInitialLoad,
       startLoadMore,
       setPageResult,
@@ -364,7 +371,7 @@ export default function CatalogPage() {
           onToggle={() => setOpenDropdown((prev) => (prev === 'category' ? null : 'category'))}
         />
         <CatalogFilterDropdown
-          idleLabel="Популярное"
+          idleLabel="Для вас"
           options={SORT_OPTIONS}
           selectedValue={sort === 'best' ? null : sort}
           onSelect={(value) => {
@@ -402,9 +409,7 @@ export default function CatalogPage() {
           onRetry={retry}
           onItemClick={openProduct}
           loadingTitle={hasFilters ? 'Ищем товары' : 'Загружаем магазин'}
-          loadingDescription={
-            hasFilters ? 'Обычно меньше секунды.' : 'Собираем самые популярные товары Poizon.'
-          }
+          loadingDescription={hasFilters ? 'Обычно меньше секунды.' : 'Подбираем товары для вас.'}
           emptyTitle={
             hasFilters ? (searching ? 'Ищем на Poizon' : 'Ничего не найдено') : 'Магазин пока пуст'
           }

@@ -327,7 +327,12 @@ export class CatalogQueryService {
       const entry = CATALOG_BRANDS.find((b) => b.name === brand);
       groups.unshift([brand, ...(entry?.aliases ?? [])].map((a) => a.toLowerCase()));
     }
-    const understood = [[brand, ...modelLabels].filter(Boolean).join(' '), typeLabel, ...colorLabels, ...labels]
+    const understood = [
+      [brand, ...modelLabels].filter(Boolean).join(' '),
+      typeLabel,
+      ...colorLabels,
+      ...labels,
+    ]
       .filter(Boolean)
       .join(' · ');
     return {

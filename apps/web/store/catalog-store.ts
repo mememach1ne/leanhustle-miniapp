@@ -27,6 +27,8 @@ interface CatalogStoreState {
   hasFetchedOnce: boolean;
   /** Scroll offset saved right before opening a product, restored on return. */
   scrollY: number;
+  /** Random per app launch: the server builds this client's «Для вас» order for it. */
+  feedSeed: string;
 
   setType: (type: CatalogTypeOption | null) => void;
   setSort: (sort: CatalogSortKey) => void;
@@ -61,6 +63,7 @@ export const useCatalogStore = create<CatalogStoreState>((set, get) => ({
   searchText: '',
   debouncedQuery: '',
   scrollY: 0,
+  feedSeed: Math.random().toString(36).slice(2, 10).padEnd(6, '0'),
   ...resetFeedFields,
 
   setType: (selectedType) => set({ selectedType, ...resetFeedFields }),

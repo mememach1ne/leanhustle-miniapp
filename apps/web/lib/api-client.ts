@@ -131,7 +131,7 @@ export const productsApi = {
 
 export const catalogApi = {
   async list(
-    params: { page?: number; limit?: number; sort?: CatalogSortKey } = {},
+    params: { page?: number; limit?: number; sort?: CatalogSortKey; seed?: string } = {},
   ): Promise<CatalogListResponse> {
     const response = await apiClient.get<CatalogListResponse>('/catalog', { params });
     return response.data;

@@ -1,11 +1,15 @@
-import type { CatalogListResponse, CatalogProductDto, CatalogSortKey } from '@lean-poizon/shared';
+import type { CatalogListResponse, CatalogSortKey } from '@lean-poizon/shared';
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import { type CatalogProduct, Prisma } from '@prisma/client';
 
 import { PrismaService } from '../../prisma/prisma.service';
 import { SettingsService } from '../settings/settings.service';
+import { mapCatalogProduct } from './catalog-product.mapper';
+import { detectItemType, SHOP_TYPE_TO_ITEM } from './data/catalog-item-type';
+import { CatalogFeedService } from './services/catalog-feed.service';
 import { CatalogQueryService } from './services/catalog-query.service';
 import { CatalogSyncService } from './services/catalog-sync.service';
+import { UserTasteService } from './services/user-taste.service';
 
 /** Fewer local results than this → Poizon is searched too. */
 const LIVE_SEARCH_BELOW = 12;
@@ -87,12 +91,15 @@ export class CatalogService {
   private readonly liveDone = new Map<string, number>();
   /** Live search waiting for the client to stop typing — one per client, replaced by its next query. */
   private readonly livePending = new Map<string, { key: string; timer: NodeJS.Timeout }>();
+  private readonly tastePending = new Map<string, { query: string; timer: NodeJS.Timeout }>();
 
   constructor(
     @Inject(PrismaService) prisma: PrismaService,
     @Inject(CatalogSyncService) catalogSyncService: CatalogSyncService,
     @Inject(SettingsService) private readonly settingsService: SettingsService,
     @Inject(CatalogQueryService) private readonly queryService: CatalogQueryService,
+    @Inject(CatalogFeedService) private readonly feed: CatalogFeedService,
+    @Inject(UserTasteService) private readonly taste: UserTasteService,
   ) {
     this.prisma = prisma;
     this.catalogSyncService = catalogSyncService;
@@ -109,7 +116,13 @@ export class CatalogService {
     pageInput: number,
     limitInput: number,
     sort: CatalogSortKey,
+    userId?: string,
+    seed?: string,
   ): Promise<CatalogListResponse> {
+    // «Для вас»: the client's own feed, new on each shop opening (seed).
+    if (sort === 'best' && userId && seed && /^[a-z0-9]{4,16}$/i.test(seed)) {
+      return this.feed.page(userId, seed, pageInput, limitInput);
+    }
     // class-transformer's @Transform on the query DTO doesn't fire under
     // tsx/esbuild (no emitDecoratorMetadata → Nest can't resolve the DTO's
     // design:paramtypes, so ValidationPipe treats it as a plain Object and
@@ -171,6 +184,12 @@ export class CatalogService {
     const usdRub = Number(settings.cnyToRub) / Number(settings.cnyToUsd) || 90;
 
     const parsed = text ? await this.queryService.parse(text, usdRub) : null;
+    if (clientId && page === 1 && (text || type)) {
+      const itemType =
+        (type ? SHOP_TYPE_TO_ITEM[type] : undefined) ??
+        (parsed?.engineQuery ? detectItemType(parsed.engineQuery) : null);
+      this.scheduleTasteRecord(clientId, text || type || '', parsed?.brand ?? null, itemType);
+    }
     const groups = [...(parsed?.groups ?? [])];
     const typeAlts = type ? TYPE_FILTER_ALTS[type] : undefined;
     if (typeAlts) groups.push(typeAlts);
@@ -269,12 +288,23 @@ export class CatalogService {
     return { rows: rows.map(fromRaw), total: counted[0]?.n ?? 0 };
   }
 
-  /**
-   * Poizon search for `engineQuery` in the background (the engine takes
-   * 5–50 s for a new query). Returns whether it is running now. The same
-   * query isn't repeated for 3 days; at most 3 run at once (the engine
-   * serves one page at a time anyway).
-   */
+  /** The finished query teaches the «Для вас» feed (half-typed ones are replaced before they count). */
+  private scheduleTasteRecord(
+    clientId: string,
+    query: string,
+    brand: string | null,
+    itemType: string | null,
+  ): void {
+    const pending = this.tastePending.get(clientId);
+    if (pending?.query === query) return;
+    if (pending) clearTimeout(pending.timer);
+    const timer = setTimeout(() => {
+      if (this.tastePending.get(clientId)?.query === query) this.tastePending.delete(clientId);
+      this.taste.recordSearch(clientId, 'search', { query, brand, itemType });
+    }, LIVE_SETTLE_MS);
+    this.tastePending.set(clientId, { query, timer });
+  }
+
   /**
    * Live search after the client stops typing: each new query of the same
    * client replaces the waiting one, so half-typed words never reach Poizon.
@@ -296,6 +326,12 @@ export class CatalogService {
     return true;
   }
 
+  /**
+   * Poizon search for `engineQuery` in the background (the engine takes
+   * 5–50 s for a new query). Returns whether it is running now. The same
+   * query isn't repeated for 3 days; at most 3 run at once (the engine
+   * serves one page at a time anyway).
+   */
   startLiveSearch(engineQuery: string): boolean {
     const key = engineQuery.toLowerCase();
     if (this.liveInFlight.has(key)) return true;
@@ -345,17 +381,4 @@ export class CatalogService {
     if (sort === 'price_desc') return { priceUsd: 'desc' };
     return bestField === 'popularityOrder' ? { popularityOrder: 'asc' } : { soldRank: 'desc' };
   }
-}
-
-function mapCatalogProduct(row: CatalogProduct): CatalogProductDto {
-  return {
-    spuId: row.spuId,
-    title: row.title,
-    article: row.article,
-    imageUrl: row.imageUrl,
-    priceUsd: Number(row.priceUsd),
-    priceCny: Number(row.priceCny),
-    soldText: row.soldText,
-    soldRank: row.soldRank,
-  };
 }

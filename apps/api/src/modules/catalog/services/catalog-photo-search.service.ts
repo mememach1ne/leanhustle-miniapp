@@ -13,6 +13,8 @@ import {
 
 import { CatalogService } from '../catalog.service';
 import { CATALOG_BRANDS } from '../data/catalog-brands';
+import { detectItemType } from '../data/catalog-item-type';
+import { UserTasteService } from './user-taste.service';
 
 const MODEL = 'claude-haiku-5-5';
 /** Photo searches per user per day (each costs ≈ $0.002–0.004). */
@@ -58,7 +60,10 @@ export class CatalogPhotoSearchService {
     { at: number; result: Omit<CatalogPhotoSearchResponse, 'left'> }
   >();
 
-  constructor(@Inject(CatalogService) private readonly catalog: CatalogService) {}
+  constructor(
+    @Inject(CatalogService) private readonly catalog: CatalogService,
+    @Inject(UserTasteService) private readonly taste: UserTasteService,
+  ) {}
 
   async search(userId: string, base64: string): Promise<CatalogPhotoSearchResponse> {
     const client = this.anthropic();
@@ -86,6 +91,11 @@ export class CatalogPhotoSearchService {
       ? (CATALOG_BRANDS.find((b) => b.name.toLowerCase() === what.brand!.toLowerCase())?.name ??
         what.brand)
       : null;
+    this.taste.recordSearch(userId, 'photo', {
+      query: what.query ?? what.keywords.join(' '),
+      brand,
+      itemType: detectItemType([...what.type_words, what.query ?? ''].join(' ')),
+    });
     const brandEntry = CATALOG_BRANDS.find((b) => b.name === brand);
     const brandGroup = brand
       ? [[brand, ...(brandEntry?.aliases ?? [])].map((a) => a.toLowerCase())]

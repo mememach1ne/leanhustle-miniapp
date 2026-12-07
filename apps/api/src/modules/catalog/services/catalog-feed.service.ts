@@ -1,0 +1,244 @@
+import type { CatalogListResponse } from '@lean-poizon/shared';
+import { Inject, Injectable, Logger, type OnModuleInit } from '@nestjs/common';
+
+import { PrismaService } from '../../../prisma/prisma.service';
+import { mapCatalogProduct } from '../catalog-product.mapper';
+import { UserTasteService } from './user-taste.service';
+
+/** One feed (per client per shop opening) is this long — 40 pages of 30. */
+const FEED_LENGTH = 1200;
+const POOL_TTL_MS = 15 * 60 * 1000;
+const FEEDS_KEEP = 400;
+const FEED_TTL_MS = 3 * 60 * 60 * 1000;
+
+interface PoolItem {
+  spuId: string;
+  brand: string | null;
+  type: string | null;
+  audience: string | null;
+  logPrice: number;
+  pop: number;
+  inTop: boolean;
+}
+
+/**
+ * «Для вас» — the shop's opening feed, new on every opening and different
+ * for every client. Each card gets a score from popularity, the client's
+ * taste (brands, kinds of things, men/women, budget — UserTasteService) and
+ * a seeded random part; two of every three cards come from the taste-ranked
+ * list, one from a «fresh» list (popular things of any kind), so the feed
+ * doesn't close in on one brand. Then no brand twice in a row, at most 3 of
+ * a brand per 10 cards, no 3 cards of one kind in a row. Already bought
+ * things are left out, children's things only for those who look at them.
+ *
+ * The order is built once per (client, seed) — the shop sends a new seed on
+ * each opening — and kept in memory, so pages never repeat or skip cards.
+ */
+@Injectable()
+export class CatalogFeedService implements OnModuleInit {
+  private readonly logger = new Logger(CatalogFeedService.name);
+  private pool: { at: number; items: PoolItem[] } | null = null;
+  private poolLoading: Promise<PoolItem[]> | null = null;
+  private readonly feeds = new Map<string, { at: number; ids: string[] }>();
+
+  constructor(
+    @Inject(PrismaService) private readonly prisma: PrismaService,
+    @Inject(UserTasteService) private readonly taste: UserTasteService,
+  ) {}
+
+  onModuleInit(): void {
+    void this.taste
+      .backfillCatalogTypes()
+      .catch((error) =>
+        this.logger.warn(
+          `Item type backfill failed: ${error instanceof Error ? error.message : error}`,
+        ),
+      );
+  }
+
+  async page(
+    userId: string,
+    seed: string,
+    pageInput: number,
+    limitInput: number,
+  ): Promise<CatalogListResponse> {
+    const page = Math.max(1, Number(pageInput) || 1);
+    const limit = Math.min(60, Math.max(1, Number(limitInput) || 30));
+    const key = `${userId}:${seed}`;
+    let feed = this.feeds.get(key);
+    if (!feed || Date.now() - feed.at > FEED_TTL_MS) {
+      const started = Date.now();
+      const ids = await this.build(userId, seed);
+      feed = { at: Date.now(), ids };
+      this.feeds.set(key, feed);
+      if (this.feeds.size > FEEDS_KEEP) {
+        const oldest = this.feeds.keys().next().value;
+        if (oldest) this.feeds.delete(oldest);
+      }
+      this.logger.debug(`Feed for ${userId}: ${ids.length} cards, ${Date.now() - started} ms`);
+    }
+
+    const slice = feed.ids.slice((page - 1) * limit, page * limit);
+    const rows = slice.length
+      ? await this.prisma.catalogProduct.findMany({ where: { spuId: { in: slice } } })
+      : [];
+    const byId = new Map(rows.map((r) => [r.spuId, r]));
+    const items = slice
+      .map((id) => byId.get(id))
+      .filter((r): r is NonNullable<typeof r> => Boolean(r))
+      .map(mapCatalogProduct);
+    return {
+      items,
+      page,
+      limit,
+      total: feed.ids.length,
+      hasMore: page * limit < feed.ids.length,
+    };
+  }
+
+  private async build(userId: string, seed: string): Promise<string[]> {
+    const [pool, taste] = await Promise.all([this.loadPool(), this.taste.profile(userId)]);
+    const s = taste.strength;
+    const kidsOk = (taste.audience.get('kids') ?? 0) >= 0.3;
+    const knowsAudience = taste.audience.size > 0;
+
+    const fit = (item: PoolItem): number => {
+      let penalty = 0;
+      if (item.audience === 'kids' && !kidsOk) penalty += 1.2;
+      if (knowsAudience && (item.audience === 'men' || item.audience === 'women')) {
+        penalty += (1 - (taste.audience.get(item.audience) ?? 0)) * 0.6 * s;
+      }
+      return penalty;
+    };
+
+    const scored = pool
+      .filter((item) => !taste.bought.has(item.spuId))
+      .map((item) => {
+        const penalty = fit(item);
+        const fresh =
+          0.9 * item.pop + 1.1 * rand(seed, item.spuId) + (item.inTop ? 0.3 : 0) - penalty;
+        let personal = fresh;
+        if (s > 0) {
+          const b = item.brand ? (taste.brands.get(item.brand) ?? 0) : 0;
+          const t = item.type ? (taste.types.get(item.type) ?? 0) : 0;
+          const p =
+            taste.priceMu === null
+              ? 0
+              : Math.exp(-((item.logPrice - taste.priceMu) ** 2) / (2 * taste.priceSigma ** 2));
+          personal =
+            0.6 * item.pop +
+            0.9 * rand(item.spuId, seed) +
+            s * (1.3 * b + 0.9 * t + 0.5 * p) -
+            penalty;
+        }
+        return { item, fresh, personal };
+      });
+
+    let merged: PoolItem[];
+    if (s === 0) {
+      merged = scored.sort((a, b) => b.fresh - a.fresh).map((x) => x.item);
+    } else {
+      const personal = [...scored].sort((a, b) => b.personal - a.personal).map((x) => x.item);
+      const fresh = [...scored].sort((a, b) => b.fresh - a.fresh).map((x) => x.item);
+      merged = interleave(personal, fresh, FEED_LENGTH + 200);
+    }
+    return spread(merged.slice(0, FEED_LENGTH + 200))
+      .slice(0, FEED_LENGTH)
+      .map((i) => i.spuId);
+  }
+
+  /** Every branded, priced card (compact), refreshed every 15 minutes. */
+  private async loadPool(): Promise<PoolItem[]> {
+    if (this.pool && Date.now() - this.pool.at < POOL_TTL_MS) return this.pool.items;
+    if (!this.poolLoading) {
+      this.poolLoading = this.prisma.catalogProduct
+        .findMany({
+          where: { isActive: true, brand: { not: null }, priceUsd: { gt: 0 } },
+          select: {
+            spuId: true,
+            brand: true,
+            itemType: true,
+            audience: true,
+            priceUsd: true,
+            soldRank: true,
+            popularityOrder: true,
+          },
+        })
+        .then((rows) => {
+          const items = rows.map((r) => ({
+            spuId: r.spuId,
+            brand: r.brand,
+            type: r.itemType,
+            audience: r.audience,
+            logPrice: Math.log(Math.max(1, Number(r.priceUsd))),
+            pop: Math.min(1, Math.log1p(Math.max(0, r.soldRank)) / Math.log(200_000)),
+            inTop: r.popularityOrder !== null,
+          }));
+          this.pool = { at: Date.now(), items };
+          return items;
+        })
+        .finally(() => {
+          this.poolLoading = null;
+        });
+    }
+    return this.poolLoading;
+  }
+}
+
+/** Seeded 0..1 per card (FNV-1a). */
+function rand(a: string, b: string): number {
+  let h = 0x811c9dc5;
+  const s = `${a}|${b}`;
+  for (let i = 0; i < s.length; i++) {
+    h ^= s.charCodeAt(i);
+    h = Math.imul(h, 0x01000193);
+  }
+  return (h >>> 0) / 4294967296;
+}
+
+/** Two from the taste list, one fresh, no duplicates. */
+function interleave(personal: PoolItem[], fresh: PoolItem[], length: number): PoolItem[] {
+  const out: PoolItem[] = [];
+  const used = new Set<string>();
+  const cursor = { personal: 0, fresh: 0 };
+  const next = (name: 'personal' | 'fresh'): PoolItem | null => {
+    const list = name === 'personal' ? personal : fresh;
+    while (cursor[name] < list.length) {
+      const item = list[cursor[name]++];
+      if (!used.has(item.spuId)) return item;
+    }
+    return null;
+  };
+  while (out.length < length) {
+    const first = out.length % 3 === 2 ? 'fresh' : 'personal';
+    const item = next(first) ?? next(first === 'fresh' ? 'personal' : 'fresh');
+    if (!item) break;
+    used.add(item.spuId);
+    out.push(item);
+  }
+  return out;
+}
+
+/** No brand twice in a row, ≤ 3 of a brand per 10 cards, no 3 of one kind in a row. */
+function spread(items: PoolItem[]): PoolItem[] {
+  const queue = [...items];
+  const out: PoolItem[] = [];
+  while (queue.length) {
+    let pick = 0;
+    for (let i = 0; i < Math.min(40, queue.length); i++) {
+      const c = queue[i];
+      const last = out[out.length - 1];
+      const prev = out[out.length - 2];
+      const recent = out.slice(-10);
+      const sameBrandRecent = c.brand ? recent.filter((x) => x.brand === c.brand).length : 0;
+      const brandOk = !c.brand || (c.brand !== last?.brand && sameBrandRecent < 3);
+      const typeOk = !c.type || !(last?.type === c.type && prev?.type === c.type);
+      if (brandOk && typeOk) {
+        pick = i;
+        break;
+      }
+    }
+    out.push(queue.splice(pick, 1)[0]);
+  }
+  return out;
+}

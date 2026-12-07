@@ -74,6 +74,7 @@ model User {
   referredRewards      ReferralReward[]      @relation("RewardReferred")
   referralPayouts      ReferralPayout[]
   promoActivations     PromoActivation[]
+  productEvents        UserProductEvent[]
 
   @@index([lastActiveAt], map: "users_last_active_at_idx")
   @@index([referredById], map: "users_referred_by_id_idx")
@@ -568,6 +569,10 @@ model CatalogProduct {
   /// The DB also has a generated `search_text` column (title+article+brand,
   /// trigram-indexed) used only by raw SQL in CatalogService.
   brand           String?  @db.VarChar(64)
+  /// sneakers | boots | slides | down | jacket | hoodie | top | pants | shorts | bag | cap | accessory | beauty (data/catalog-item-type.ts).
+  itemType        String?  @map("item_type") @db.VarChar(16)
+  /// men | women | kids | unisex, from the title.
+  audience        String?  @db.VarChar(8)
   isActive        Boolean  @default(true) @map("is_active")
   lastSyncedAt    DateTime @map("last_synced_at") @db.Timestamptz(6)
 
@@ -827,4 +832,24 @@ model PromoActivation {
   @@unique([promoId, userId], map: "promo_activations_promo_user_key")
   @@index([userId], map: "promo_activations_user_idx")
   @@map("promo_activations")
+}
+
+/// What a client opened / searched — the «Для вас» feed learns their taste from it. Kept 90 days.
+model UserProductEvent {
+  id        BigInt   @id @default(autoincrement())
+  userId    String   @map("user_id") @db.Uuid
+  /// view | search | photo
+  kind      String   @db.VarChar(8)
+  spuId     String?  @map("spu_id") @db.VarChar(32)
+  brand     String?  @db.VarChar(64)
+  itemType  String?  @map("item_type") @db.VarChar(16)
+  audience  String?  @db.VarChar(8)
+  priceUsd  Decimal? @map("price_usd") @db.Decimal(10, 2)
+  query     String?  @db.VarChar(200)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt(sort: Desc)], map: "user_product_events_user_idx")
+  @@index([createdAt], map: "user_product_events_created_idx")
+  @@map("user_product_events")
 }
