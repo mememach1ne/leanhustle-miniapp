@@ -259,6 +259,14 @@ export default function CatalogPage() {
         Магазин
       </h1>
 
+      {/* New Year picks go first, so search sits right next to the filters and the feed. */}
+      {!photo && !hasFilters ? (
+        <>
+          <NewYearCountdown />
+          <GiftRail seed={feedSeed} onOpen={openProduct} />
+        </>
+      ) : null}
+
       <div className="flex items-center gap-2 lg:max-w-3xl">
         <label className="lg-surface flex h-[46px] flex-1 items-center gap-2 rounded-2xl pl-3.5 pr-1.5 text-[var(--muted)] transition focus-within:border-[var(--accent)] lg:h-[52px]">
           <SearchIcon className="h-5 w-5 shrink-0" />
@@ -358,13 +366,6 @@ export default function CatalogPage() {
             </span>
           ) : null}
         </p>
-      ) : null}
-
-      {!photo && !hasFilters ? (
-        <>
-          <NewYearCountdown />
-          <GiftRail seed={feedSeed} onOpen={openProduct} />
-        </>
       ) : null}
 
       <div className={photo ? 'hidden' : 'flex flex-wrap gap-2'}>
