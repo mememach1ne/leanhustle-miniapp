@@ -4,10 +4,13 @@ export function SectionCard({
   children,
   className = '',
   style,
+  decor = true,
 }: {
   children: React.ReactNode;
   className?: string;
   style?: React.CSSProperties;
+  /** Seasonal decoration on the top edge (off for cards that clip it or have their own). */
+  decor?: boolean;
 }) {
   return (
     <div
@@ -16,7 +19,7 @@ export function SectionCard({
     >
       {children}
       {/* Last child, so `space-y-*` and :first-child styles of the content stay as they were. */}
-      <CardDecor />
+      {decor ? <CardDecor /> : null}
     </div>
   );
 }

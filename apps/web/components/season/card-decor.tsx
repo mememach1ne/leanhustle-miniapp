@@ -1,6 +1,6 @@
 'use client';
 
-import { useId } from 'react';
+import { useId, useState } from 'react';
 
 import { useSeason } from '../../lib/season';
 
@@ -61,12 +61,12 @@ function CornerCap({ uid, right }: { uid: string; right: boolean }) {
   const g = `snow-${uid}`;
   return (
     <svg
-      viewBox="0 0 122 44"
+      viewBox="0 0 196 44"
       aria-hidden
       style={{
         ...BASE,
         top: -13,
-        width: 122,
+        width: 196,
         height: 44,
         ...(right ? { right: -4, transform: 'scaleX(-1)' } : { left: -4 }),
       }}
@@ -76,7 +76,7 @@ function CornerCap({ uid, right }: { uid: string; right: boolean }) {
       </defs>
       {/* the drift: lumpy top, inner side following the card's rounded corner (r 24) */}
       <path
-        d="M3 36 C0 30 0 22 4 16 C7 10 13 6 20 5 C23 1.5 31 0 37 2.5 C42 -0.5 51 0 55 3.5 C61 1 70 1.5 75 4.5 C82 3 91 4 96 7.5 C103 6.5 110 8 113 11 C116 10.5 119 12 119 14.5 C119 17.5 115 18.5 112 17.6 L40 17.8 C30 18 22 20 18 24 C14 28 12 31 12 34 C12 38 8 40 6 39.5 C4 39 3 38 3 36 Z"
+        d="M3 36 C0 30 0 22 4 16 C7 10 13 6 20 5 C23 1.5 31 0 37 2.5 C42 -0.5 51 0 55 3.5 C61 1 70 1.5 75 4.5 C82 2 91 2.5 96 5.5 C103 3 112 3.5 117 6.5 C124 4.5 133 5 138 8 C145 6.5 153 7.5 158 10 C165 9 173 10.5 178 12.5 C184 12 190 13.5 192 15.5 C193 18 189 19 185 18.2 L40 17.8 C30 18 22 20 18 24 C14 28 12 31 12 34 C12 38 8 40 6 39.5 C4 39 3 38 3 36 Z"
         fill={`url(#${g})`}
       />
       {/* soft shade under the top lumps */}
@@ -94,6 +94,9 @@ function CornerCap({ uid, right }: { uid: string; right: boolean }) {
       <Sparkle x={26} y={9} delay={0} />
       <Sparkle x={62} y={7.5} delay={1.3} size={2.4} />
       <Sparkle x={98} y={11} delay={2.1} size={2.2} />
+      <path d="M128 17.8 h5 c0 3.6 -1.3 7.4 -2.5 7.4 s-2.5 -3.8 -2.5 -7.4Z" fill="#e3eef8" />
+      <path d="M160 18 h3.6 c0 2.6 -0.9 5 -1.8 5 s-1.8 -2.4 -1.8 -5Z" fill="#e3eef8" />
+      <Sparkle x={146} y={10} delay={0.7} size={2.3} />
     </svg>
   );
 }
@@ -272,15 +275,6 @@ function Gift({ uid }: { uid: string }) {
   );
 }
 
-function hash(s: string): number {
-  let h = 2166136261;
-  for (let i = 0; i < s.length; i++) {
-    h ^= s.charCodeAt(i);
-    h = Math.imul(h, 16777619);
-  }
-  return h >>> 0;
-}
-
 export const DECOR_VARIANTS = 7;
 
 /** One decoration by number (0..6). */
@@ -303,9 +297,24 @@ export function DecorVariant({ variant, uid }: { variant: number; uid: string })
   }
 }
 
+/**
+ * Cards take decorations in turn from a shuffled order (new each app launch),
+ * so neighbours on a page never get the same one.
+ */
+const ORDER = [0, 1, 2, 3, 4, 5].sort(() => Math.random() - 0.5);
+let turn = 0;
+let lastVariant = -1;
+function nextVariant(): number {
+  let v = ORDER[turn++ % ORDER.length];
+  if (v === lastVariant) v = ORDER[turn++ % ORDER.length];
+  lastVariant = v;
+  return v;
+}
+
 export function CardDecor() {
   const season = useSeason();
   const id = useId();
+  const [variant] = useState(nextVariant);
   if (season !== 'newyear') return null;
-  return <DecorVariant variant={hash(id)} uid={id.replace(/[^a-zA-Z0-9]/g, '')} />;
+  return <DecorVariant variant={variant} uid={id.replace(/[^a-zA-Z0-9]/g, '')} />;
 }

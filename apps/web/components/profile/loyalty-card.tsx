@@ -6,6 +6,8 @@ import { Fragment, useEffect, useRef, useState } from 'react';
 
 import { loyaltyApi } from '../../lib/api-client';
 import { formatDiscount, formatUsd, tierGlowVars, tierVisual } from '../../lib/loyalty';
+import { useSeason } from '../../lib/season';
+import { SantaHat } from '../season/new-year-decor';
 import { SectionCard } from '../ui/section-card';
 import { TierIcon } from './tier-icon';
 
@@ -79,7 +81,7 @@ export function LoyaltyCard({ className = '' }: { className?: string }) {
 
   if (loading) {
     return (
-      <SectionCard className={className}>
+      <SectionCard className={className} decor={false}>
         <div className="flex items-center justify-between">
           <h3 className="text-sm font-semibold text-white">Программа лояльности</h3>
         </div>
@@ -111,7 +113,7 @@ export function LoyaltyCard({ className = '' }: { className?: string }) {
       aria-label="Открыть программу лояльности"
       className={['block lg:h-full', className].filter(Boolean).join(' ')}
     >
-      <SectionCard className={cardClasses} style={glow}>
+      <SectionCard className={cardClasses} style={glow} decor={false}>
         {/* Header row */}
         <div className="flex items-start justify-between gap-3">
           <h3 className="text-sm font-semibold text-white">Программа лояльности</h3>
@@ -136,7 +138,8 @@ export function LoyaltyCard({ className = '' }: { className?: string }) {
               className="lg-tier-banner mt-2 inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-[11px] font-semibold shadow-lg"
               style={{ color: v.text, borderColor: v.ringStrong, background: v.glowStrong }}
             >
-              ✨ Новый уровень — <TierIcon tierKey={currentTier.key} size={13} /> {currentTier.name} ✨
+              ✨ Новый уровень — <TierIcon tierKey={currentTier.key} size={13} /> {currentTier.name}{' '}
+              ✨
             </span>
           </div>
         ) : null}
@@ -146,6 +149,7 @@ export function LoyaltyCard({ className = '' }: { className?: string }) {
 }
 
 function EligibleTeaser({ status }: { status: LoyaltyStatusDto }) {
+  const newYear = useSeason() === 'newyear';
   const { currentTier, nextTier, spentUsd, amountToNextUsd, discountPercentPoints } = status;
 
   const floor = currentTier?.thresholdUsd ?? 0;
@@ -167,12 +171,36 @@ function EligibleTeaser({ status }: { status: LoyaltyStatusDto }) {
         )}
       </p>
 
-      <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-white/10">
-        <div
-          className="h-full rounded-full bg-[var(--accent)] transition-all"
-          style={{ width: `${progress}%` }}
-        />
-      </div>
+      {newYear ? (
+        // New Year: the progress bar turns into a candy cane with snow on top.
+        <div className="relative mt-3">
+          <div className="h-2.5 overflow-hidden rounded-full bg-white/10">
+            <div
+              className="lh-candy h-full rounded-full transition-all"
+              style={{ width: `${progress}%` }}
+            />
+          </div>
+          <svg
+            viewBox="0 0 100 6"
+            preserveAspectRatio="none"
+            aria-hidden
+            className="pointer-events-none absolute -top-[3px] left-0 h-[6px]"
+            style={{ width: `${Math.max(progress, 8)}%` }}
+          >
+            <path
+              d="M0 6 C2 2 6 1.5 10 3 C14 0.5 20 0.5 24 3 C29 1 35 1 39 3.5 C44 1 50 1 54 3 C59 0.8 66 1 70 3.4 C75 1.2 81 1.3 85 3.2 C90 1 96 1.5 100 6Z"
+              fill="#F4F8FC"
+            />
+          </svg>
+        </div>
+      ) : (
+        <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-white/10">
+          <div
+            className="h-full rounded-full bg-[var(--accent)] transition-all"
+            style={{ width: `${progress}%` }}
+          />
+        </div>
+      )}
 
       <p className="mt-2 text-[11px] text-white/50">
         {nextTier && amountToNextUsd !== null
@@ -187,6 +215,7 @@ function EligibleTeaser({ status }: { status: LoyaltyStatusDto }) {
 
 /** Compact horizontal tier ladder: Серебро → Золото → Платина, current node lit. */
 function TierStepper({ tiers, currentKey }: { tiers: LoyaltyTier[]; currentKey: string | null }) {
+  const newYear = useSeason() === 'newyear';
   const currentIndex = currentKey ? tiers.findIndex((tier) => tier.key === currentKey) : -1;
 
   return (
@@ -203,14 +232,13 @@ function TierStepper({ tiers, currentKey }: { tiers: LoyaltyTier[]; currentKey: 
                 <div
                   className="mt-3.5 h-0.5 flex-1 rounded-full"
                   style={{
-                    background:
-                      index <= currentIndex ? 'var(--accent)' : 'rgba(255,255,255,0.1)',
+                    background: index <= currentIndex ? 'var(--accent)' : 'rgba(255,255,255,0.1)',
                   }}
                 />
               ) : null}
               <div className="flex flex-col items-center">
                 <div
-                  className="flex h-7 w-7 items-center justify-center rounded-full"
+                  className="relative flex h-7 w-7 items-center justify-center rounded-full"
                   style={
                     isCurrent
                       ? {
@@ -223,6 +251,9 @@ function TierStepper({ tiers, currentKey }: { tiers: LoyaltyTier[]; currentKey: 
                   }
                 >
                   <TierIcon tierKey={tier.key} size={16} />
+                  {isCurrent && newYear ? (
+                    <SantaHat className="pointer-events-none absolute -right-[7px] -top-[11px] h-[16px] w-[19px] rotate-[20deg]" />
+                  ) : null}
                 </div>
                 <span
                   className="mt-1 text-[10px]"

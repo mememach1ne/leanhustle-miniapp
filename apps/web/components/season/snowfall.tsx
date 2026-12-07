@@ -61,7 +61,7 @@ export function Snowfall() {
       canvas.style.width = `${width}px`;
       canvas.style.height = `${height}px`;
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      const target = Math.round(Math.min(70, (width * height) / (lite ? 26000 : 17000)));
+      const target = Math.round(Math.min(130, (width * height) / (lite ? 12000 : 8500)));
       const calm = flakes.filter((f) => !f.burst);
       while (calm.length < target) calm.push(make(true));
       flakes = [...calm.slice(0, target), ...flakes.filter((f) => f.burst)];
