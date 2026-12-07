@@ -44,6 +44,17 @@ const NEW_YEAR_QUERIES = [
   'perfume gift set',
   'lipstick gift box',
   'holiday collection',
+  // winter editions
+  'nike acclimate',
+  'nike winterized',
+  'winterized',
+  'gore-tex sneakers',
+  'winter sneakers',
+  'snow boots',
+  'ugg winter',
+  'down jacket winter',
+  'fleece lined sneakers',
+  'timberland winter boots',
 ];
 
 /**
