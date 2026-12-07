@@ -18,6 +18,35 @@ const CRAWL_SORTS: CatalogSortKey[] = ['best', 'price_asc', 'price_desc'];
 const CYCLE_EVERY_MS = 30 * 24 * 60 * 60 * 1000;
 
 /**
+ * New Year things on Poizon (Christmas editions, Chinese New Year / Year of
+ * the Horse collections, gift sets) — fetched once per season, one query
+ * every 2 minutes, day or night, from 1 December. They feed «Новогодние
+ * находки» in the shop.
+ */
+const NEW_YEAR_QUERIES = [
+  'christmas',
+  'merry christmas',
+  'xmas',
+  'chinese new year',
+  'lunar new year',
+  'year of the horse',
+  'horse year',
+  'cny',
+  'nike cny',
+  'jordan cny',
+  'adidas chinese new year',
+  'new balance lunar new year',
+  'new year limited',
+  'snowflake',
+  'santa',
+  'gift box',
+  'gift set',
+  'perfume gift set',
+  'lipstick gift box',
+  'holiday collection',
+];
+
+/**
  * Fills the catalog with the brands people know (data/catalog-brands.ts):
  * brand × type queries to the engine, every sort, niche models included.
  * Runs only at night (01:00–07:59 Moscow), one query per minute, so client
@@ -39,6 +68,54 @@ export class CatalogCrawlService implements OnModuleInit {
     @Inject(SettingsService) private readonly settings: SettingsService,
   ) {}
 
+  private seasonRunning = false;
+
+  /** Once per season: New Year things for «Новогодние находки». */
+  @Cron('*/2 * * * *')
+  async seasonTick(): Promise<void> {
+    const msk = new Date(Date.now() + 3 * 60 * 60 * 1000);
+    const month = msk.getUTCMonth();
+    if (month !== 11 && month !== 0) return;
+    if (this.seasonRunning || this.running || this.sync.syncing) return;
+    if ((process.env.CATALOG_CRAWL ?? '').toLowerCase() === 'off') return;
+    const year = month === 11 ? msk.getUTCFullYear() : msk.getUTCFullYear() - 1;
+    const key = `season_crawl:newyear:${year}`;
+    this.seasonRunning = true;
+    try {
+      const flag = await this.prisma.appFlag.findUnique({ where: { key } });
+      const position = Number(flag?.value ?? 0);
+      if (position >= NEW_YEAR_QUERIES.length) return;
+      const query = NEW_YEAR_QUERIES[position];
+      const settings = await this.settings.getCurrentSettings();
+      const slices = await this.engine.searchMulti(query, CRAWL_SORTS);
+      let saved = 0;
+      const seen = new Set<string>();
+      for (const sort of CRAWL_SORTS) {
+        for (const item of slices[sort] ?? []) {
+          if (seen.has(item.spuId)) continue;
+          seen.add(item.spuId);
+          // Known brands only — no noname decorations.
+          if (!detectBrand(item.title)) continue;
+          if (await this.sync.saveItem(item, settings)) saved++;
+        }
+      }
+      await this.prisma.appFlag.upsert({
+        where: { key },
+        create: { key, value: String(position + 1) },
+        update: { value: String(position + 1) },
+      });
+      this.logger.log(
+        `New Year crawl ${position + 1}/${NEW_YEAR_QUERIES.length} «${query}»: saved ${saved}`,
+      );
+    } catch (error) {
+      this.logger.warn(
+        `New Year crawl failed: ${error instanceof Error ? error.message : String(error)}`,
+      );
+    } finally {
+      this.seasonRunning = false;
+    }
+  }
+
   onModuleInit(): void {
     this.logger.log(`Catalog crawl: ${this.queries.length} queries per pass`);
     void this.backfillBrands();
@@ -48,6 +125,7 @@ export class CatalogCrawlService implements OnModuleInit {
   async tick(): Promise<void> {
     if (
       this.running ||
+      this.seasonRunning ||
       this.sync.syncing ||
       (process.env.CATALOG_CRAWL ?? '').toLowerCase() === 'off'
     )

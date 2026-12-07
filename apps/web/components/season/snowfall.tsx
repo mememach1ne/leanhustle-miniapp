@@ -10,6 +10,8 @@ interface Flake {
   sway: number;
   phase: number;
   alpha: number;
+  /** Sideways push from a finger / the mouse, fades out. */
+  vx: number;
   /** Burst flakes fall faster and leave for good. */
   burst?: boolean;
 }
@@ -17,7 +19,8 @@ interface Flake {
 /**
  * Slow snow over the app (New Year theme). One canvas, a few dozen dots,
  * ~30 fps on phones / Lite, paused while the tab is hidden, nothing at all
- * under «reduce motion». `lh:celebrate` throws a short heavy snow burst.
+ * under «reduce motion». Scrolling shifts the snow (parallax), a finger or
+ * the mouse blows it aside, `lh:celebrate` throws a short heavy snow burst.
  */
 export function Snowfall() {
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -45,6 +48,7 @@ export function Snowfall() {
         sway: 0.3 + Math.random() * 0.9,
         phase: Math.random() * Math.PI * 2,
         alpha: burst ? 0.9 : 0.35 + Math.random() * 0.5,
+        vx: 0,
         burst,
       };
     };
@@ -70,6 +74,24 @@ export function Snowfall() {
     };
     window.addEventListener('lh:celebrate', onCelebrate);
 
+    // Scrolling moves the snow a little (big flakes are «closer» — more).
+    let lastScroll = window.scrollY;
+    const onScroll = () => {
+      const dy = window.scrollY - lastScroll;
+      lastScroll = window.scrollY;
+      if (Math.abs(dy) > 300) return;
+      for (const f of flakes) f.y -= dy * (0.12 + f.r * 0.09);
+    };
+    window.addEventListener('scroll', onScroll, { passive: true });
+
+    // A finger / the mouse blows the snow away around it.
+    let pointer: { x: number; y: number; at: number } | null = null;
+    const onPointer = (e: PointerEvent) => {
+      pointer = { x: e.clientX, y: e.clientY, at: performance.now() };
+    };
+    window.addEventListener('pointermove', onPointer, { passive: true });
+    window.addEventListener('pointerdown', onPointer, { passive: true });
+
     let raf = 0;
     let last = 0;
     const frameGap = lite ? 1000 / 30 : 0;
@@ -81,9 +103,28 @@ export function Snowfall() {
       ctx.clearRect(0, 0, width, height);
       ctx.fillStyle = '#ffffff';
       const keep: Flake[] = [];
+      const push = pointer && t - pointer.at < 140 ? pointer : null;
       for (const f of flakes) {
         f.y += f.vy * step;
         f.phase += 0.012 * step;
+        if (push) {
+          const dx = f.x - push.x;
+          const dy = f.y - push.y;
+          const d = Math.hypot(dx, dy);
+          if (d < 90 && d > 0.1) {
+            const k = (1 - d / 90) * 2.4;
+            f.vx += (dx / d) * k;
+            f.y += (dy / d) * k * 0.6;
+          }
+        }
+        if (f.vx) {
+          f.x += f.vx * step;
+          f.vx *= Math.pow(0.93, step);
+          if (Math.abs(f.vx) < 0.02) f.vx = 0;
+          if (f.x < -10) f.x += width + 20;
+          else if (f.x > width + 10) f.x -= width + 20;
+        }
+        if (f.y < -40 && !f.burst) f.y += height + 40;
         const x = f.x + Math.sin(f.phase) * f.sway * 6;
         if (f.y > height + 8) {
           if (f.burst) continue;
@@ -104,6 +145,9 @@ export function Snowfall() {
       cancelAnimationFrame(raf);
       window.removeEventListener('resize', resize);
       window.removeEventListener('lh:celebrate', onCelebrate);
+      window.removeEventListener('scroll', onScroll);
+      window.removeEventListener('pointermove', onPointer);
+      window.removeEventListener('pointerdown', onPointer);
     };
   }, []);
 

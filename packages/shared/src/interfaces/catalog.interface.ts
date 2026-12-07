@@ -13,6 +13,8 @@ export interface CatalogProductDto {
   soldRank: number;
   /** Photo search only: how close the card is to the user's photo. */
   match?: 'same' | 'similar';
+  /** Short label on the card (New Year picks: «Год Лошади», «Рождество», «Подарочный набор»). */
+  tag?: string;
 }
 
 export interface CatalogListResponse {

@@ -6,6 +6,8 @@ import Link from 'next/link';
 import { useEffect, useState } from 'react';
 
 import { loyaltyApi } from '../../lib/api-client';
+import { celebrate, useSeason } from '../../lib/season';
+import { hapticImpact } from '../../lib/telegram-web-app';
 import { useAuthStore } from '../../store/auth-store';
 import { LogoSnowCap } from '../season/new-year-decor';
 
@@ -14,6 +16,7 @@ const SUPPORT_TELEGRAM_URL = 'https://t.me/lh_poizonmanager';
 export function Header() {
   const status = useAuthStore((state) => state.status);
   const [loyalty, setLoyalty] = useState<LoyaltyStatusDto | null>(null);
+  const season = useSeason();
 
   useEffect(() => {
     if (status !== 'authenticated') return;
@@ -36,7 +39,14 @@ export function Header() {
   return (
     <header className="mb-4 flex items-center justify-between gap-3">
       <div className="flex min-w-0 items-center gap-2.5">
-        <span className="relative shrink-0">
+        <span
+          className="relative shrink-0"
+          onClick={() => {
+            if (!season) return;
+            hapticImpact('light');
+            celebrate();
+          }}
+        >
           <Image
             src="/lh-logo.webp"
             alt="Lean Hustle Poizon"

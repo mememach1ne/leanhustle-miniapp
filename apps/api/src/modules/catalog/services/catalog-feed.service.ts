@@ -20,6 +20,30 @@ interface PoolItem {
   logPrice: number;
   pop: number;
   inTop: boolean;
+  /** New Year thing (from the title): label for the card + how much to lift it. */
+  festive: { tag: string; boost: number } | null;
+}
+
+/** What makes a card a New Year one — first match wins. */
+const FESTIVE: Array<{ re: RegExp; tag: string; boost: number }> = [
+  {
+    re: /year of the horse|horse year|\bhorse\b.*\b(cny|new year)|\b(cny|lunar|new year)\b.*\bhorse\b/i,
+    tag: 'Год Лошади',
+    boost: 0.9,
+  },
+  { re: /christmas|\bxmas\b|\bsanta\b|reindeer/i, tag: 'Рождество', boost: 0.6 },
+  {
+    re: /chinese new year|lunar new year|\bcny\b|year of the (dragon|snake|rabbit|tiger|ox)/i,
+    tag: 'Новый год',
+    boost: 0.35,
+  },
+  { re: /gift (box|set)|\bgift\b.*\bset\b/i, tag: 'Подарочный набор', boost: 0.45 },
+  { re: /snowflake/i, tag: 'Снежинка', boost: 0.2 },
+];
+
+function festiveOf(title: string): { tag: string; boost: number } | null {
+  for (const f of FESTIVE) if (f.re.test(title)) return { tag: f.tag, boost: f.boost };
+  return null;
 }
 
 /**
@@ -149,41 +173,66 @@ export class CatalogFeedService implements OnModuleInit {
   }
 
   /**
-   * «Идеи подарков» (New Year rail): things people give — bags, caps,
-   * accessories, beauty, hoodies — up to $150, popular, leaning to the
-   * client's brands, different on every opening.
+   * «Новогодние находки» (New Year rail): Christmas editions, Year of the
+   * Horse / Chinese New Year collections, gift sets — each card tagged.
+   * Leans to the client's brands, different on every opening; filled up
+   * with usual gift things (bags, caps, accessories) if there are few.
    */
   async gifts(userId: string, seed: string, limit = 20): Promise<CatalogListResponse> {
     const [pool, taste] = await Promise.all([this.loadPool(), this.taste.profile(userId)]);
     const kidsOk = (taste.audience.get('kids') ?? 0) >= 0.3;
-    const picked = pool
-      .filter(
-        (item) =>
-          item.type !== null &&
-          GIFT_TYPES.has(item.type) &&
-          item.logPrice <= Math.log(150) &&
-          (item.audience !== 'kids' || kidsOk) &&
-          !taste.bought.has(item.spuId),
-      )
+    const usable = (item: PoolItem) =>
+      (item.audience !== 'kids' || kidsOk) &&
+      !taste.bought.has(item.spuId) &&
+      item.logPrice <= Math.log(500);
+    const brandLift = (item: PoolItem) =>
+      taste.strength * 0.8 * (item.brand ? (taste.brands.get(item.brand) ?? 0) : 0);
+
+    const festive = pool
+      .filter((item) => item.festive && usable(item))
       .map((item) => ({
         item,
         score:
-          0.9 * item.pop +
-          1.4 * rand(`gift${seed}`, item.spuId) +
-          taste.strength * 0.8 * (item.brand ? (taste.brands.get(item.brand) ?? 0) : 0),
+          0.5 * item.pop +
+          1.2 * rand(`ny${seed}`, item.spuId) +
+          (item.festive?.boost ?? 0) +
+          brandLift(item),
       }))
       .sort((a, b) => b.score - a.score)
-      .slice(0, limit * 3)
       .map((x) => x.item);
-    const ids = spread(picked)
-      .slice(0, Math.min(40, Math.max(1, limit)))
-      .map((i) => i.spuId);
+    let picked = spread(festive.slice(0, limit * 2)).slice(0, limit);
+    if (picked.length < 12) {
+      const have = new Set(picked.map((i) => i.spuId));
+      const extra = pool
+        .filter(
+          (item) =>
+            !have.has(item.spuId) &&
+            item.type !== null &&
+            GIFT_TYPES.has(item.type) &&
+            item.logPrice <= Math.log(150) &&
+            usable(item),
+        )
+        .map((item) => ({
+          item,
+          score: 0.9 * item.pop + 1.4 * rand(`gift${seed}`, item.spuId) + brandLift(item),
+        }))
+        .sort((a, b) => b.score - a.score)
+        .slice(0, limit)
+        .map((x) => x.item);
+      picked = [...picked, ...extra].slice(0, limit);
+    }
+
+    const tags = new Map(picked.map((i) => [i.spuId, i.festive?.tag]));
+    const ids = picked.map((i) => i.spuId);
     const rows = await this.prisma.catalogProduct.findMany({ where: { spuId: { in: ids } } });
     const byId = new Map(rows.map((r) => [r.spuId, r]));
     const items = ids
       .map((id) => byId.get(id))
       .filter((r): r is NonNullable<typeof r> => Boolean(r))
-      .map(mapCatalogProduct);
+      .map((r) => {
+        const tag = tags.get(r.spuId);
+        return tag ? { ...mapCatalogProduct(r), tag } : mapCatalogProduct(r);
+      });
     return { items, page: 1, limit, total: items.length, hasMore: false };
   }
 
@@ -202,6 +251,7 @@ export class CatalogFeedService implements OnModuleInit {
             priceUsd: true,
             soldRank: true,
             popularityOrder: true,
+            title: true,
           },
         })
         .then((rows) => {
@@ -213,6 +263,7 @@ export class CatalogFeedService implements OnModuleInit {
             logPrice: Math.log(Math.max(1, Number(r.priceUsd))),
             pop: Math.min(1, Math.log1p(Math.max(0, r.soldRank)) / Math.log(200_000)),
             inTop: r.popularityOrder !== null,
+            festive: festiveOf(r.title),
           }));
           this.pool = { at: Date.now(), items };
           return items;

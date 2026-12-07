@@ -8,7 +8,7 @@ import { useSeason } from '../../lib/season';
 import { CatalogCard } from '../ui/catalog-card';
 import { Bauble } from './new-year-decor';
 
-/** «Идеи подарков» — a horizontal row on top of the New Year shop. */
+/** «Новогодние находки» — Christmas / Year of the Horse editions and gift sets on top of the New Year shop. */
 export function GiftRail({ seed, onOpen }: { seed: string; onOpen: (spuId: string) => void }) {
   const season = useSeason();
   const [items, setItems] = useState<CatalogProductDto[] | null>(null);
@@ -25,10 +25,16 @@ export function GiftRail({ seed, onOpen }: { seed: string; onOpen: (spuId: strin
 
   return (
     <section>
-      <div className="mb-2.5 flex items-center gap-2">
-        <Bauble className="lh-swing h-[18px] w-[15px]" />
-        <h2 className="text-[15px] font-bold text-white lg:text-base">Идеи подарков</h2>
-        <span className="text-xs text-white/40">до $150</span>
+      <div className="mb-2.5 flex items-center gap-2.5">
+        <Bauble className="lh-swing h-[22px] w-[18px] shrink-0" />
+        <div className="min-w-0">
+          <h2 className="text-[15px] font-bold leading-tight text-white lg:text-base">
+            Новогодние находки
+          </h2>
+          <p className="truncate text-[11px] text-white/45">
+            Рождество, Год Лошади и подарочные наборы
+          </p>
+        </div>
       </div>
       <div className="-mx-4 flex snap-x gap-2.5 overflow-x-auto px-4 pb-1 [scrollbar-width:none] lg:mx-0 lg:gap-3 lg:px-0 [&::-webkit-scrollbar]:hidden">
         {items.map((product) => (

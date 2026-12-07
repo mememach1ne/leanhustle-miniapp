@@ -9,8 +9,8 @@
   --line: #313236;
   --foreground: #ffffff;
   --muted: #7d8087;
-  --accent: #29C3C5;
-  --accent-strong: #1FA8AA;
+  --accent: #29c3c5;
+  --accent-strong: #1fa8aa;
   --accent-ink: #052a2b;
   --success: #2ed3a0;
   --radius-card: 24px;
@@ -34,11 +34,7 @@ body {
 }
 
 body {
-  font-family:
-    var(--font-archivo),
-    var(--font-onest),
-    system-ui,
-    sans-serif;
+  font-family: var(--font-archivo), var(--font-onest), system-ui, sans-serif;
   line-height: 1.45;
   -webkit-font-smoothing: antialiased;
 }
@@ -48,29 +44,19 @@ h1,
 h2,
 h3,
 .font-display {
-  font-family:
-    var(--font-display),
-    var(--font-onest),
-    sans-serif;
+  font-family: var(--font-display), var(--font-onest), sans-serif;
   letter-spacing: -0.01em;
 }
 
 /* Opt a heading back into the body face (e.g. long product titles). */
 .font-body {
-  font-family:
-    var(--font-archivo),
-    var(--font-onest),
-    system-ui,
-    sans-serif;
+  font-family: var(--font-archivo), var(--font-onest), system-ui, sans-serif;
   letter-spacing: normal;
 }
 
 /* Small uppercase labels, like the kickers on leanhustle.net. */
 .font-mono-brand {
-  font-family:
-    var(--font-mono-brand),
-    ui-monospace,
-    monospace;
+  font-family: var(--font-mono-brand), ui-monospace, monospace;
 }
 
 a {
@@ -271,7 +257,6 @@ select {
   }
 }
 
-
 /* =====================================================================
  * Browser landing (login screen) — liquid glass + Lite mode, ported from
  * leanhustle.net and recoloured to teal.
@@ -302,7 +287,10 @@ select {
   letter-spacing: 0.1em;
   text-transform: uppercase;
   color: rgba(255, 255, 255, 0.6);
-  transition: color 0.2s, border-color 0.2s, background 0.2s;
+  transition:
+    color 0.2s,
+    border-color 0.2s,
+    background 0.2s;
 }
 .lite-switch:hover {
   color: #fff;
@@ -316,7 +304,9 @@ select {
   flex: 0 0 auto;
   background: rgba(255, 255, 255, 0.14);
   border: 1px solid rgba(255, 255, 255, 0.14);
-  transition: background 0.25s, border-color 0.25s;
+  transition:
+    background 0.25s,
+    border-color 0.25s;
 }
 .lite-sw-knob {
   position: absolute;
@@ -365,7 +355,10 @@ select {
   visibility: hidden;
   transform: translateY(12px);
   pointer-events: none;
-  transition: opacity 0.35s ease, transform 0.35s ease, border-color 0.25s;
+  transition:
+    opacity 0.35s ease,
+    transform 0.35s ease,
+    border-color 0.25s;
 }
 .to-top.show {
   opacity: 0.5;
@@ -442,11 +435,66 @@ html.lite .to-top {
 .lh-spin-slow {
   animation: lh-spin-slow 16s linear infinite;
 }
+/* Card decorations (components/season/card-decor.tsx). */
+.lh-sparkle {
+  opacity: 0;
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: lh-sparkle 3.4s ease-in-out infinite;
+}
+@keyframes lh-sparkle {
+  0%,
+  68%,
+  100% {
+    opacity: 0;
+    transform: scale(0.3) rotate(0deg);
+  }
+  80% {
+    opacity: 1;
+    transform: scale(1) rotate(45deg);
+  }
+}
+.lh-blink {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: lh-blink 5.5s infinite;
+}
+@keyframes lh-blink {
+  0%,
+  93%,
+  100% {
+    transform: scaleY(1);
+  }
+  96% {
+    transform: scaleY(0.12);
+  }
+}
+.lh-bow {
+  animation: lh-bow 4.5s ease-in-out infinite;
+}
+@keyframes lh-bow {
+  0%,
+  84%,
+  100% {
+    transform: rotate(0deg);
+  }
+  89% {
+    transform: rotate(-9deg);
+  }
+  94% {
+    transform: rotate(7deg);
+  }
+}
 @media (prefers-reduced-motion: reduce) {
   .lh-bulb,
   .lh-swing,
-  .lh-spin-slow {
+  .lh-spin-slow,
+  .lh-blink,
+  .lh-bow {
     animation: none;
+  }
+  .lh-sparkle {
+    display: none;
   }
   .lh-bulb {
     opacity: 0.9;
@@ -461,39 +509,4 @@ html[data-season='newyear'] body {
 }
 html[data-season='newyear'] .season-cap {
   position: relative;
-}
-/* A snow drift lying on the card's top edge: thick in the middle, thin at the
-   corners (envelope), lumpy on top (repeating lumps), a few icicles below. */
-html[data-season='newyear'] .season-cap::before {
-  content: '';
-  position: absolute;
-  left: 6px;
-  right: 6px;
-  top: -13px;
-  height: 22px;
-  pointer-events: none;
-  z-index: 2;
-  background: linear-gradient(180deg, #ffffff 0%, #f3f8fc 45%, #d9e7f3 80%, #b9cde0 100%);
-  -webkit-mask:
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 22' preserveAspectRatio='none'%3E%3Cpath d='M0 22 C1.5 15 4 11 9 9 C20 5 35 2.5 52 2.5 C68 2.5 82 5 91 8.5 C96 11 98.5 15 100 22 Z'/%3E%3C/svg%3E") 0 0 / 100% 100% no-repeat,
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 58 22'%3E%3Cpath d='M0 8 C3 3 9 2 13 6 C16 1 25 0 28 6 C31 3 36 3 38 7 C42 1 50 1 53 6 C55 4 57 5 58 8 L58 22 L0 22 Z'/%3E%3C/svg%3E") 0 0 / 58px 22px repeat-x;
-  -webkit-mask-composite: source-in;
-  mask:
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 22' preserveAspectRatio='none'%3E%3Cpath d='M0 22 C1.5 15 4 11 9 9 C20 5 35 2.5 52 2.5 C68 2.5 82 5 91 8.5 C96 11 98.5 15 100 22 Z'/%3E%3C/svg%3E") 0 0 / 100% 100% no-repeat,
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 58 22'%3E%3Cpath d='M0 8 C3 3 9 2 13 6 C16 1 25 0 28 6 C31 3 36 3 38 7 C42 1 50 1 53 6 C55 4 57 5 58 8 L58 22 L0 22 Z'/%3E%3C/svg%3E") 0 0 / 58px 22px repeat-x;
-  mask-composite: intersect;
-}
-html[data-season='newyear'] .season-cap::after {
-  content: '';
-  position: absolute;
-  left: 6px;
-  right: 6px;
-  top: 8px;
-  height: 9px;
-  pointer-events: none;
-  z-index: 2;
-  background:
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 6 8'%3E%3Cpath d='M0 0 H6 C6 4 4.4 8 3 8 S0 4 0 0Z' fill='%23dfeaf5'/%3E%3C/svg%3E") 27% 0 / 6px 8px no-repeat,
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 6 8'%3E%3Cpath d='M0 0 H6 C6 4 4.4 8 3 8 S0 4 0 0Z' fill='%23dfeaf5'/%3E%3C/svg%3E") 58% 0 / 4.5px 6px no-repeat,
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 6 8'%3E%3Cpath d='M0 0 H6 C6 4 4.4 8 3 8 S0 4 0 0Z' fill='%23dfeaf5'/%3E%3C/svg%3E") 71% 0 / 5px 7px no-repeat;
 }

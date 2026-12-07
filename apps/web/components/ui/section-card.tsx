@@ -1,3 +1,5 @@
+import { CardDecor } from '../season/card-decor';
+
 export function SectionCard({
   children,
   className = '',
@@ -13,6 +15,8 @@ export function SectionCard({
       style={style}
     >
       {children}
+      {/* Last child, so `space-y-*` and :first-child styles of the content stay as they were. */}
+      <CardDecor />
     </div>
   );
 }
