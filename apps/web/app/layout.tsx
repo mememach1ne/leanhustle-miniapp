@@ -8,6 +8,7 @@ import { AppShell } from '../components/layout/app-shell';
 import { AuthProvider } from '../components/providers/auth-provider';
 import { StartParamHandler } from '../components/providers/start-param-handler';
 import { TelegramLinkHandler } from '../components/providers/telegram-link-handler';
+import { SeasonLayer } from '../components/season/season-layer';
 
 // Brand fonts from the main site leanhustle.net: Unbounded for headings and
 // key numbers, Archivo for body text, JetBrains Mono for kickers. Archivo has
@@ -58,12 +59,10 @@ export default function RootLayout({
       className={`${unbounded.variable} ${archivo.variable} ${onest.variable} ${jetbrainsMono.variable}`}
     >
       <body suppressHydrationWarning>
-        <Script
-          src="https://telegram.org/js/telegram-web-app.js"
-          strategy="beforeInteractive"
-        />
+        <Script src="https://telegram.org/js/telegram-web-app.js" strategy="beforeInteractive" />
         <TelegramLinkHandler />
         <StartParamHandler />
+        <SeasonLayer />
         <AuthProvider>
           <AppShell>{children}</AppShell>
         </AuthProvider>

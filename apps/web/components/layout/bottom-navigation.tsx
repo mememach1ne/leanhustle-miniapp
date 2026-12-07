@@ -5,7 +5,9 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 
 import { getAppTabs } from '../../lib/navigation';
+import { useSeason } from '../../lib/season';
 import { useAuthStore } from '../../store/auth-store';
+import { SantaHat, SeasonalTabIcon } from '../season/new-year-decor';
 
 export function BottomNavigation() {
   const pathname = usePathname();
@@ -13,10 +15,11 @@ export function BottomNavigation() {
   const tabs = getAppTabs(user?.staffRole).filter((tab) => tab.href !== TAB_ROUTES.PROFILE);
   const isProfileActive = pathname?.startsWith(TAB_ROUTES.PROFILE) ?? false;
   const initial = (user?.firstName ?? user?.username ?? '?').slice(0, 1).toUpperCase();
+  const season = useSeason();
 
   return (
     <nav className="fixed bottom-[max(0.75rem,env(safe-area-inset-bottom))] left-1/2 z-20 flex w-[calc(100%-24px)] max-w-md -translate-x-1/2 items-center gap-2 lg:hidden">
-      <ul className="lg-island flex h-16 flex-1 items-center justify-around rounded-full px-1.5">
+      <ul className="lg-island season-cap flex h-16 flex-1 items-center justify-around rounded-full px-1.5">
         {tabs.map((tab) => {
           const isActive = pathname?.startsWith(tab.href) ?? false;
 
@@ -31,7 +34,7 @@ export function BottomNavigation() {
                     : 'text-[#8a8d93]',
                 ].join(' ')}
               >
-                {tab.icon}
+                <SeasonalTabIcon href={tab.href}>{tab.icon}</SeasonalTabIcon>
                 <span>{tab.label}</span>
               </Link>
             </li>
@@ -43,7 +46,7 @@ export function BottomNavigation() {
         href={TAB_ROUTES.PROFILE}
         aria-label="Профиль"
         className={[
-          'lg-island grid h-16 w-16 shrink-0 place-items-center rounded-full',
+          'lg-island relative grid h-16 w-16 shrink-0 place-items-center rounded-full',
           isProfileActive ? 'ring-2 ring-[var(--accent)]' : '',
         ].join(' ')}
       >
@@ -60,6 +63,9 @@ export function BottomNavigation() {
             {initial}
           </span>
         )}
+        {season === 'newyear' ? (
+          <SantaHat className="pointer-events-none absolute -right-1 -top-2.5 h-[24px] w-[28px] rotate-[20deg]" />
+        ) : null}
       </Link>
     </nav>
   );

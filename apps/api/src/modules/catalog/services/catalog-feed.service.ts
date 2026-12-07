@@ -10,6 +10,7 @@ const FEED_LENGTH = 1200;
 const POOL_TTL_MS = 15 * 60 * 1000;
 const FEEDS_KEEP = 400;
 const FEED_TTL_MS = 3 * 60 * 60 * 1000;
+const GIFT_TYPES = new Set(['bag', 'cap', 'accessory', 'beauty', 'hoodie', 'top']);
 
 interface PoolItem {
   spuId: string;
@@ -145,6 +146,45 @@ export class CatalogFeedService implements OnModuleInit {
     return spread(merged.slice(0, FEED_LENGTH + 200))
       .slice(0, FEED_LENGTH)
       .map((i) => i.spuId);
+  }
+
+  /**
+   * «Идеи подарков» (New Year rail): things people give — bags, caps,
+   * accessories, beauty, hoodies — up to $150, popular, leaning to the
+   * client's brands, different on every opening.
+   */
+  async gifts(userId: string, seed: string, limit = 20): Promise<CatalogListResponse> {
+    const [pool, taste] = await Promise.all([this.loadPool(), this.taste.profile(userId)]);
+    const kidsOk = (taste.audience.get('kids') ?? 0) >= 0.3;
+    const picked = pool
+      .filter(
+        (item) =>
+          item.type !== null &&
+          GIFT_TYPES.has(item.type) &&
+          item.logPrice <= Math.log(150) &&
+          (item.audience !== 'kids' || kidsOk) &&
+          !taste.bought.has(item.spuId),
+      )
+      .map((item) => ({
+        item,
+        score:
+          0.9 * item.pop +
+          1.4 * rand(`gift${seed}`, item.spuId) +
+          taste.strength * 0.8 * (item.brand ? (taste.brands.get(item.brand) ?? 0) : 0),
+      }))
+      .sort((a, b) => b.score - a.score)
+      .slice(0, limit * 3)
+      .map((x) => x.item);
+    const ids = spread(picked)
+      .slice(0, Math.min(40, Math.max(1, limit)))
+      .map((i) => i.spuId);
+    const rows = await this.prisma.catalogProduct.findMany({ where: { spuId: { in: ids } } });
+    const byId = new Map(rows.map((r) => [r.spuId, r]));
+    const items = ids
+      .map((id) => byId.get(id))
+      .filter((r): r is NonNullable<typeof r> => Boolean(r))
+      .map(mapCatalogProduct);
+    return { items, page: 1, limit, total: items.length, hasMore: false };
   }
 
   /** Every branded, priced card (compact), refreshed every 15 minutes. */

@@ -853,3 +853,12 @@ model UserProductEvent {
   @@index([createdAt], map: "user_product_events_created_idx")
   @@map("user_product_events")
 }
+
+/// App-wide switches set from the admin panel (season_mode: auto | off | newyear).
+model AppFlag {
+  key       String   @id @db.VarChar(64)
+  value     String   @db.VarChar(256)
+  updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@map("app_flags")
+}

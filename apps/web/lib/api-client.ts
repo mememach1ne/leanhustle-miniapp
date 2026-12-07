@@ -136,6 +136,12 @@ export const catalogApi = {
     const response = await apiClient.get<CatalogListResponse>('/catalog', { params });
     return response.data;
   },
+  async gifts(seed: string): Promise<CatalogListResponse> {
+    const response = await apiClient.get<CatalogListResponse>('/catalog/gifts', {
+      params: { seed },
+    });
+    return response.data;
+  },
   async search(
     params: {
       brand?: string;

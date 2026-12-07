@@ -23,8 +23,18 @@ const MARKETPLACES = [
   { name: '1688', logo: '1688', note: 'Оптовые цены напрямую от фабрик', auto: false },
   { name: '95', logo: '95', note: 'Брендовые вещи с проверкой подлинности', auto: false },
   { name: 'Goofish', logo: 'goofish', note: 'Вещи с рук по низким ценам', auto: false },
-  { name: 'Pinduoduo', logo: 'pinduoduo', note: 'Товары на каждый день по низким ценам', auto: false },
-] as const satisfies ReadonlyArray<{ name: string; logo: Marketplace; note: string; auto: boolean }>;
+  {
+    name: 'Pinduoduo',
+    logo: 'pinduoduo',
+    note: 'Товары на каждый день по низким ценам',
+    auto: false,
+  },
+] as const satisfies ReadonlyArray<{
+  name: string;
+  logo: Marketplace;
+  note: string;
+  auto: boolean;
+}>;
 
 const CONTACTS = [
   { label: 'Менеджер', href: MANAGER_URL },
@@ -60,8 +70,8 @@ export function MarketplacesSection() {
     <section id="marketplaces" className="mx-auto w-full max-w-4xl px-5 py-16">
       <SectionHead kicker="LH — China" title="Не только Poizon" />
       <p className="mx-auto -mt-4 mb-8 max-w-xl text-center text-sm leading-6 text-white/70">
-        Доставим товары с любого китайского маркетплейса. Напишите менеджеру, что нужно, — он
-        найдёт самое выгодное предложение среди сотен магазинов Китая.
+        Доставим товары с любого китайского маркетплейса. Напишите менеджеру, что нужно, — он найдёт
+        самое выгодное предложение среди сотен магазинов Китая.
       </p>
 
       <div className="grid gap-3 sm:grid-cols-2">

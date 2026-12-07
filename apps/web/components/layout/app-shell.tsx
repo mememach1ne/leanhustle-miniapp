@@ -5,6 +5,7 @@ import { usePathname } from 'next/navigation';
 import { getAppTabs } from '../../lib/navigation';
 import { useLiteMode } from '../../lib/use-lite-mode';
 import { useAuthStore } from '../../store/auth-store';
+import { Garland } from '../season/new-year-decor';
 import { AmbientBackground } from './ambient-background';
 import { AuthStateBanner } from './auth-state-banner';
 import { BottomNavigation } from './bottom-navigation';
@@ -46,10 +47,14 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       <div className="mx-auto flex min-h-screen w-full max-w-md flex-col px-4 pb-[calc(8.5rem+env(safe-area-inset-bottom))] pt-[max(1.25rem,env(safe-area-inset-top))] lg:max-w-none lg:flex-1 lg:px-10 lg:pb-14 lg:pt-9">
         {/* Mobile header card. */}
         <div className="lg:hidden">
+          <Garland className="-mx-4 -mt-2 mb-1" />
           <Header />
         </div>
 
         {/* Desktop page heading. */}
+        <div className="hidden lg:mx-auto lg:block lg:w-full lg:max-w-6xl">
+          <Garland className="-mt-4 mb-2" />
+        </div>
         <div className="mb-6 hidden lg:mx-auto lg:block lg:w-full lg:max-w-6xl">
           <h1 className="text-2xl font-bold text-white">{activeTab.label}</h1>
         </div>

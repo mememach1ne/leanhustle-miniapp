@@ -5,6 +5,8 @@ import { CATALOG_TYPE_OPTIONS } from '@lean-poizon/shared';
 import axios from 'axios';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
+import { GiftRail } from '../../../components/season/gift-rail';
+import { NewYearCountdown } from '../../../components/season/new-year-decor';
 import { CatalogFilterDropdown } from '../../../components/ui/catalog-filter-dropdown';
 import { CatalogGrid } from '../../../components/ui/catalog-grid';
 import { CatalogHelpPopover } from '../../../components/ui/catalog-help-popover';
@@ -356,6 +358,13 @@ export default function CatalogPage() {
             </span>
           ) : null}
         </p>
+      ) : null}
+
+      {!photo && !hasFilters ? (
+        <>
+          <NewYearCountdown />
+          <GiftRail seed={feedSeed} onOpen={openProduct} />
+        </>
       ) : null}
 
       <div className={photo ? 'hidden' : 'flex flex-wrap gap-2'}>

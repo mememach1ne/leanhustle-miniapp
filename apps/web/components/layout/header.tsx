@@ -7,6 +7,7 @@ import { useEffect, useState } from 'react';
 
 import { loyaltyApi } from '../../lib/api-client';
 import { useAuthStore } from '../../store/auth-store';
+import { LogoSnowCap } from '../season/new-year-decor';
 
 const SUPPORT_TELEGRAM_URL = 'https://t.me/lh_poizonmanager';
 
@@ -35,14 +36,17 @@ export function Header() {
   return (
     <header className="mb-4 flex items-center justify-between gap-3">
       <div className="flex min-w-0 items-center gap-2.5">
-        <Image
-          src="/lh-logo.webp"
-          alt="Lean Hustle Poizon"
-          width={34}
-          height={34}
-          className="h-[34px] w-[34px] shrink-0 rounded-[11px] object-cover"
-          priority
-        />
+        <span className="relative shrink-0">
+          <Image
+            src="/lh-logo.webp"
+            alt="Lean Hustle Poizon"
+            width={34}
+            height={34}
+            className="h-[34px] w-[34px] shrink-0 rounded-[11px] object-cover"
+            priority
+          />
+          <LogoSnowCap />
+        </span>
         <span className="font-display truncate text-[14px] font-bold tracking-[0.02em] text-white">
           LEAN HUSTLE
         </span>

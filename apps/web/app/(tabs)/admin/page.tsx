@@ -16,6 +16,7 @@ import { useCallback, useEffect, useState } from 'react';
 
 import { PartnerProfitPanel } from '../../../components/admin/partner-profit-panel';
 import { PromoPanel } from '../../../components/admin/promo-panel';
+import { SeasonSwitch } from '../../../components/admin/season-switch';
 import { AnalyticsPanel } from '../../../components/ui/analytics-panel';
 import { EmptyState } from '../../../components/ui/empty-state';
 import { FeedbackMessage } from '../../../components/ui/feedback-message';
@@ -101,6 +102,7 @@ export default function AdminPage() {
 
       {activeTab === 'analytics' ? <AnalyticsPanel /> : null}
       {activeTab === 'orders' ? <OrdersPanel /> : null}
+      {activeTab === 'settings' && user.staffRole === 'ADMIN' ? <SeasonSwitch /> : null}
       {activeTab === 'settings' ? <SettingsPanel /> : null}
       {activeTab === 'users' ? <UsersPanel /> : null}
       {activeTab === 'promos' ? <PromoPanel /> : null}

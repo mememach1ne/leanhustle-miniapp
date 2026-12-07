@@ -56,7 +56,11 @@ export function LoginScreen() {
   return (
     <div className="relative isolate min-h-screen text-white">
       {/* One continuous background for the whole page. */}
-      <div aria-hidden className="pointer-events-none fixed inset-0 -z-10" style={{ background: '#060c16' }}>
+      <div
+        aria-hidden
+        className="pointer-events-none fixed inset-0 -z-10"
+        style={{ background: '#060c16' }}
+      >
         {ready && !lite ? (
           <LiquidBackground />
         ) : (

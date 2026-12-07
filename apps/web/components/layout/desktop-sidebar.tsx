@@ -7,6 +7,7 @@ import { usePathname } from 'next/navigation';
 import { getAppTabs } from '../../lib/navigation';
 import { tokenStorage } from '../../lib/token-storage';
 import { useAuthStore } from '../../store/auth-store';
+import { LogoSnowCap, SeasonalTabIcon } from '../season/new-year-decor';
 import { PURCHASES_URL, REVIEWS_URL } from './site-footer';
 
 /**
@@ -29,14 +30,17 @@ export function DesktopSidebar() {
   return (
     <aside className="sticky top-0 hidden h-screen w-64 shrink-0 flex-col border-r border-white/10 bg-[rgba(19,20,21,0.55)] px-4 py-6 backdrop-blur-xl lg:flex">
       <Link href="/calculator" className="mb-8 flex items-center gap-3 px-2">
-        <Image
-          src="/lh-logo.webp"
-          alt="Lean Hustle Poizon"
-          width={34}
-          height={34}
-          className="h-[34px] w-[34px] shrink-0 rounded-[10px] object-cover"
-          priority
-        />
+        <span className="relative shrink-0">
+          <Image
+            src="/lh-logo.webp"
+            alt="Lean Hustle Poizon"
+            width={34}
+            height={34}
+            className="h-[34px] w-[34px] shrink-0 rounded-[10px] object-cover"
+            priority
+          />
+          <LogoSnowCap />
+        </span>
         <span className="text-[13px] font-bold uppercase leading-tight tracking-[0.14em] text-[var(--accent)]">
           LEAN HUSTLE
           <br />
@@ -58,7 +62,7 @@ export function DesktopSidebar() {
                   : 'text-slate-300 hover:bg-white/5 hover:text-white',
               ].join(' ')}
             >
-              {tab.icon}
+              <SeasonalTabIcon href={tab.href}>{tab.icon}</SeasonalTabIcon>
               <span>{tab.label}</span>
             </Link>
           );

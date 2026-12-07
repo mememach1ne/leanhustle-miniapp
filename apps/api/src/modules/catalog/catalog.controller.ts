@@ -8,6 +8,7 @@ import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { CatalogService } from './catalog.service';
 import { CatalogQueryDto } from './dto/catalog-query.dto';
 import { CatalogSearchQueryDto } from './dto/catalog-search-query.dto';
+import { CatalogFeedService } from './services/catalog-feed.service';
 import { CatalogPhotoSearchService } from './services/catalog-photo-search.service';
 
 export class CatalogPhotoSearchDto {
@@ -25,6 +26,7 @@ export class CatalogController {
   constructor(
     @Inject(CatalogService) catalogService: CatalogService,
     @Inject(CatalogPhotoSearchService) private readonly photoSearch: CatalogPhotoSearchService,
+    @Inject(CatalogFeedService) private readonly feed: CatalogFeedService,
   ) {
     this.catalogService = catalogService;
   }
@@ -52,6 +54,12 @@ export class CatalogController {
       user.id,
       query.seed,
     );
+  }
+
+  /** «Идеи подарков» for the New Year shop. */
+  @Get('gifts')
+  gifts(@CurrentUser() user: User, @Query('seed') seed?: string): Promise<CatalogListResponse> {
+    return this.feed.gifts(user.id, seed && /^[a-z0-9]{4,16}$/i.test(seed) ? seed : 'gift');
   }
 
   /** Фильтры/поиск — категория (тип) и/или свободный текст (в т.ч. бренд). */

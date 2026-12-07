@@ -13,16 +13,17 @@ import { AdminModule } from '../admin/admin.module';
 import { AuthModule } from '../auth/auth.module';
 import { CartModule } from '../cart/cart.module';
 import { CatalogModule } from '../catalog/catalog.module';
+import { ChatCalcModule } from '../chat-calc/chat-calc.module';
 import { CryptoPaymentsModule } from '../crypto-payments/crypto-payments.module';
 import { DeliveryAddressesModule } from '../delivery-addresses/delivery-addresses.module';
 import { HealthModule } from '../health/health.module';
 import { LoyaltyModule } from '../loyalty/loyalty.module';
-import { ChatCalcModule } from '../chat-calc/chat-calc.module';
 import { OrdersModule } from '../orders/orders.module';
 import { PartnersModule } from '../partners/partners.module';
 import { PriceMatchModule } from '../price-match/price-match.module';
 import { PricingModule } from '../pricing/pricing.module';
 import { ProductsModule } from '../products/products.module';
+import { SeasonModule } from '../season/season.module';
 import { SettingsModule } from '../settings/settings.module';
 import { StaffModule } from '../staff/staff.module';
 import { UsersModule } from '../users/users.module';
@@ -67,6 +68,7 @@ import { UsersModule } from '../users/users.module';
     PricingModule,
     SettingsModule,
     LoyaltyModule,
+    SeasonModule,
     AdminModule,
   ],
   providers: [
