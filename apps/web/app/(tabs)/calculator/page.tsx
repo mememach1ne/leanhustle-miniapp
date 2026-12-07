@@ -701,11 +701,13 @@ function CalculatorPageContent() {
       {/* === MANUAL FALLBACK MODE ===== */}
       {/* ============================== */}
       {manualMode ? (
-        <div className="space-y-4">
-          <SectionCard>
-            <p className="text-xs font-medium text-amber-200/90">{MANUAL_REASON_COPY[manualReason].title}</p>
-            <h3 className="mt-1 text-lg font-semibold text-white">Товар всё равно можно заказать</h3>
-            <p className="mt-1 text-sm text-[var(--muted)]">{MANUAL_REASON_COPY[manualReason].text}</p>
+        <div className="space-y-4 lg:grid lg:grid-cols-[minmax(0,1fr)_440px] lg:items-start lg:gap-6 lg:space-y-0">
+          <SectionCard className="lg:sticky lg:top-6">
+            <p className="text-xs font-medium text-amber-200/90 lg:text-sm">{MANUAL_REASON_COPY[manualReason].title}</p>
+            <h3 className="mt-1 text-lg font-semibold text-white lg:mt-2 lg:text-2xl">Товар всё равно можно заказать</h3>
+            <p className="mt-1 text-sm text-[var(--muted)] lg:mt-2 lg:text-base lg:leading-7">
+              {MANUAL_REASON_COPY[manualReason].text}
+            </p>
             {MANUAL_REASON_COPY[manualReason].retry ? (
               <button
                 type="button"
@@ -717,6 +719,7 @@ function CalculatorPageContent() {
             ) : null}
           </SectionCard>
 
+          <div className="space-y-4">
           <SectionCard>
             <h3 className="text-lg font-semibold text-white">Посчитать самому</h3>
             <p className="mt-1 text-sm text-[var(--muted)]">
@@ -742,7 +745,7 @@ function CalculatorPageContent() {
             </div>
 
             {/* What kind of item — one segmented row */}
-            <div className="mt-3 grid grid-cols-4 gap-1 rounded-[18px] bg-white/5 p-1">
+            <div className="mt-3 grid grid-cols-2 gap-1 rounded-[18px] bg-white/5 p-1 sm:grid-cols-4">
               {CATEGORY_GROUPS.map((group) => {
                 const active = group.key === activeGroup?.key;
                 return (
@@ -758,7 +761,7 @@ function CalculatorPageContent() {
                       hapticSelection();
                     }}
                     className={[
-                      'flex flex-col items-center gap-1 rounded-[14px] py-2.5 text-[11px] font-medium transition',
+                      'flex min-w-0 items-center justify-center gap-2 rounded-[14px] px-2 py-2.5 text-xs font-medium transition sm:flex-col sm:gap-1 sm:text-[11px]',
                       active ? 'bg-[var(--accent)]/15 text-white' : 'text-[var(--muted)]',
                     ].join(' ')}
                   >
@@ -770,7 +773,9 @@ function CalculatorPageContent() {
             </div>
 
             {/* Size + exact type */}
-            <div className={`mt-3 grid gap-2 ${activeGroup && activeGroup.categories.length > 1 ? 'grid-cols-2' : 'grid-cols-1'}`}>
+            <div
+              className={`mt-3 grid gap-2 ${activeGroup && activeGroup.categories.length > 1 ? 'grid-cols-[minmax(0,2fr)_minmax(0,3fr)]' : 'grid-cols-1'}`}
+            >
               <input
                 type="text"
                 value={manualSize}
@@ -786,7 +791,7 @@ function CalculatorPageContent() {
                     value={manualCategory}
                     onChange={(e) => { setManualCategory(e.target.value); clearManualPricing(); hapticSelection(); }}
                     aria-label="Тип товара"
-                    className={`${inputClass} h-12 appearance-none pr-9`}
+                    className={`${inputClass} h-12 appearance-none truncate pr-9`}
                   >
                     {activeGroup.categories.map((cat) => (
                       <option key={cat} value={cat} className="bg-[#16181c]">
@@ -883,6 +888,7 @@ function CalculatorPageContent() {
               </>
             )}
             {managerRequestError ? <p className="mt-1 text-rose-300">{managerRequestError}</p> : null}
+          </div>
           </div>
         </div>
       ) : null}
