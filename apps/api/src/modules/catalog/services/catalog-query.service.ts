@@ -189,7 +189,14 @@ export class CatalogQueryService {
     if (!q) return empty;
 
     // An article alone («DD1391-100») — exact lookup.
-    if (ARTICLE_RE.test(q.replace(/\s+/g, '')) && /\d{3}/.test(q) && q.split(' ').length <= 2) {
+    const firstToken = q.split(' ')[0];
+    if (
+      ARTICLE_RE.test(q.replace(/\s+/g, '')) &&
+      /\d{3}/.test(q) &&
+      q.split(' ').length <= 2 &&
+      /\d/.test(firstToken) &&
+      /[a-z]/i.test(firstToken)
+    ) {
       const article = q.toUpperCase();
       return { ...empty, article, engineQuery: article, understood: `артикул ${article}` };
     }
@@ -261,6 +268,7 @@ export class CatalogQueryService {
     const rest: string[] = [];
     let typeLabel: string | null = null;
     const colorLabels: string[] = [];
+    const modelLabels: string[] = [];
     for (const word of text.split(' ').filter(Boolean)) {
       const type = TYPE_WORDS.find((t) => t.ru.test(word));
       if (type) {
@@ -278,6 +286,7 @@ export class CatalogQueryService {
       }
       const model = MODEL_WORDS.find((m) => m.ru.test(word));
       if (model) {
+        modelLabels.push(model.en.replace(/(^|\s)\w/g, (c) => c.toUpperCase()));
         for (const part of model.en.split(' ')) groups.push([part]);
         en.push(model.en);
         continue;
@@ -318,7 +327,9 @@ export class CatalogQueryService {
       const entry = CATALOG_BRANDS.find((b) => b.name === brand);
       groups.unshift([brand, ...(entry?.aliases ?? [])].map((a) => a.toLowerCase()));
     }
-    const understood = [brand, typeLabel, ...colorLabels, ...labels].filter(Boolean).join(' · ');
+    const understood = [[brand, ...modelLabels].filter(Boolean).join(' '), typeLabel, ...colorLabels, ...labels]
+      .filter(Boolean)
+      .join(' · ');
     return {
       groups: groups.filter((g) => g.length > 0),
       brand,

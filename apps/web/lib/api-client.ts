@@ -9,6 +9,7 @@ import type {
   CartDeliveryEstimateResponse,
   CartResponse,
   CatalogListResponse,
+  CatalogPhotoSearchResponse,
   CatalogSortKey,
   CatalogSyncResultDto,
   CheckoutOrderRequest,
@@ -151,6 +152,15 @@ export const catalogApi = {
     });
     return response.data;
   },
+  /** «Найти по фото» — up to ~45 s when Poizon itself has to be searched. */
+  async photoSearch(image: string): Promise<CatalogPhotoSearchResponse> {
+    const response = await apiClient.post<CatalogPhotoSearchResponse>(
+      '/catalog/photo-search',
+      { image },
+      { timeout: 58000 },
+    );
+    return response.data;
+  },
 };
 
 export const pricingApi = {
@@ -159,7 +169,10 @@ export const pricingApi = {
     return response.data;
   },
   async calculateManual(payload: ManualPricingRequest): Promise<ManualPricingResult> {
-    const response = await apiClient.post<ManualPricingResult>('/pricing/calculate-manual', payload);
+    const response = await apiClient.post<ManualPricingResult>(
+      '/pricing/calculate-manual',
+      payload,
+    );
     return response.data;
   },
   async requestManagerHelp(payload: ManagerHelpRequest): Promise<{ success: boolean }> {
@@ -173,7 +186,10 @@ export const cartApi = {
     const response = await apiClient.get<CartResponse>('/cart');
     return response.data;
   },
-  async getDeliveryEstimate(addressId?: string | null, option?: string | null): Promise<CartDeliveryEstimateResponse> {
+  async getDeliveryEstimate(
+    addressId?: string | null,
+    option?: string | null,
+  ): Promise<CartDeliveryEstimateResponse> {
     const response = await apiClient.get<CartDeliveryEstimateResponse>('/cart/delivery-estimate', {
       params: { ...(addressId ? { addressId } : {}), ...(option ? { option } : {}) },
       // The first estimate for a new city asks the carriers' calculator.
@@ -207,7 +223,10 @@ export const deliveryAddressesApi = {
     return response.data;
   },
   async update(id: string, payload: UpdateDeliveryAddressRequest): Promise<DeliveryAddressDto> {
-    const response = await apiClient.patch<DeliveryAddressDto>(`/delivery-addresses/${id}`, payload);
+    const response = await apiClient.patch<DeliveryAddressDto>(
+      `/delivery-addresses/${id}`,
+      payload,
+    );
     return response.data;
   },
   async remove(id: string): Promise<void> {
@@ -232,7 +251,9 @@ export interface RaketaQuickOrderResult {
 /** City / CDEK pickup point directory for the delivery address form. */
 export const deliveryPointsApi = {
   async searchCities(q: string): Promise<DeliveryCityDto[]> {
-    const response = await apiClient.get<DeliveryCityDto[]>('/delivery-points/cities', { params: { q } });
+    const response = await apiClient.get<DeliveryCityDto[]>('/delivery-points/cities', {
+      params: { q },
+    });
     return response.data;
   },
   async getCdekPoints(cityId: string): Promise<DeliveryPointDto[]> {
@@ -252,18 +273,27 @@ export const deliveryPointsApi = {
     });
     return response.data;
   },
-  async searchStreets(city: string, region: string | null, q: string): Promise<DeliveryStreetSuggestionDto[]> {
-    const response = await apiClient.get<DeliveryStreetSuggestionDto[]>('/delivery-points/streets', {
-      params: { city, ...(region ? { region } : {}), q },
-      timeout: 30000,
-    });
+  async searchStreets(
+    city: string,
+    region: string | null,
+    q: string,
+  ): Promise<DeliveryStreetSuggestionDto[]> {
+    const response = await apiClient.get<DeliveryStreetSuggestionDto[]>(
+      '/delivery-points/streets',
+      {
+        params: { city, ...(region ? { region } : {}), q },
+        timeout: 30000,
+      },
+    );
     return response.data;
   },
 };
 
 export const ordersApi = {
   async checkoutOrder(payload: CheckoutOrderRequest): Promise<CheckoutOrderResponse> {
-    const response = await apiClient.post<CheckoutOrderResponse>('/orders/checkout', payload, { timeout: 45000 });
+    const response = await apiClient.post<CheckoutOrderResponse>('/orders/checkout', payload, {
+      timeout: 45000,
+    });
     return response.data;
   },
   async getOrders(): Promise<OrderListItemDto[]> {
@@ -283,7 +313,10 @@ export const ordersApi = {
     return response.data || null;
   },
   async getDeliveryPaymentLink(id: string): Promise<DeliveryPaymentLinkResponse> {
-    const response = await apiClient.post<DeliveryPaymentLinkResponse>(`/orders/${id}/delivery-payment-link`, {});
+    const response = await apiClient.post<DeliveryPaymentLinkResponse>(
+      `/orders/${id}/delivery-payment-link`,
+      {},
+    );
     return response.data;
   },
 };
@@ -304,20 +337,31 @@ export const partnersApi = {
     const response = await apiClient.get<PartnerDashboardDto>('/admin/partners/dashboard');
     return response.data;
   },
-  async setShares(shares: Array<{ staffId: string; sharePercent: number | null }>): Promise<PartnerDashboardDto> {
+  async setShares(
+    shares: Array<{ staffId: string; sharePercent: number | null }>,
+  ): Promise<PartnerDashboardDto> {
     const response = await apiClient.put<PartnerDashboardDto>('/admin/partners/shares', { shares });
     return response.data;
   },
   async setPayoutAddress(chain: string, address: string): Promise<PartnerDashboardDto> {
-    const response = await apiClient.put<PartnerDashboardDto>('/admin/partners/payout-address', { chain, address });
+    const response = await apiClient.put<PartnerDashboardDto>('/admin/partners/payout-address', {
+      chain,
+      address,
+    });
     return response.data;
   },
   async withdraw(): Promise<PartnerDashboardDto> {
     const response = await apiClient.post<PartnerDashboardDto>('/admin/partners/withdraw', {});
     return response.data;
   },
-  async processReferralPayout(id: string, result: 'paid' | 'rejected'): Promise<PartnerDashboardDto> {
-    const response = await apiClient.post<PartnerDashboardDto>(`/admin/partners/referral-payouts/${id}/${result}`, {});
+  async processReferralPayout(
+    id: string,
+    result: 'paid' | 'rejected',
+  ): Promise<PartnerDashboardDto> {
+    const response = await apiClient.post<PartnerDashboardDto>(
+      `/admin/partners/referral-payouts/${id}/${result}`,
+      {},
+    );
     return response.data;
   },
 };
@@ -330,16 +374,22 @@ export const loyaltyApi = {
 };
 
 export const cryptoPaymentsApi = {
-  async getWallets(orderId: string): Promise<{ options: WalletOptionDto[]; latest: WalletInvoiceDto | null }> {
-    const response = await apiClient.get<{ options: WalletOptionDto[]; latest: WalletInvoiceDto | null }>(
-      `/crypto-payments/orders/${orderId}/wallets`,
-    );
+  async getWallets(
+    orderId: string,
+  ): Promise<{ options: WalletOptionDto[]; latest: WalletInvoiceDto | null }> {
+    const response = await apiClient.get<{
+      options: WalletOptionDto[];
+      latest: WalletInvoiceDto | null;
+    }>(`/crypto-payments/orders/${orderId}/wallets`);
     return response.data;
   },
   async createWalletInvoice(orderId: string, provider: WalletProvider): Promise<WalletInvoiceDto> {
-    const response = await apiClient.post<WalletInvoiceDto>(`/crypto-payments/orders/${orderId}/wallet-invoice`, {
-      provider,
-    });
+    const response = await apiClient.post<WalletInvoiceDto>(
+      `/crypto-payments/orders/${orderId}/wallet-invoice`,
+      {
+        provider,
+      },
+    );
     return response.data;
   },
   async getNetworks(): Promise<{ networks: PaymentNetwork[] }> {
@@ -389,12 +439,16 @@ export const adminApi = {
     return response.data;
   },
   // Orders
-  async getOrders(params: { status?: string; page?: number; pageSize?: number } = {}): Promise<AdminOrdersResponse> {
+  async getOrders(
+    params: { status?: string; page?: number; pageSize?: number } = {},
+  ): Promise<AdminOrdersResponse> {
     const response = await apiClient.get<AdminOrdersResponse>('/admin/orders', { params });
     return response.data;
   },
   async searchOrders(q: string): Promise<StaffOrderListItemDto[]> {
-    const response = await apiClient.get<StaffOrderListItemDto[]>('/admin/orders/search', { params: { q } });
+    const response = await apiClient.get<StaffOrderListItemDto[]>('/admin/orders/search', {
+      params: { q },
+    });
     return response.data;
   },
   async createManualOrder(dto: CreateManualOrderRequest): Promise<StaffOrderDetailsDto> {
@@ -443,9 +497,13 @@ export const adminApi = {
     };
   }): Promise<RaketaQuickOrderResult | RaketaQuickOrderQueued> {
     // Up to 6 items answer within nginx's 60 s; more are queued on the server.
-    const response = await apiClient.post<RaketaQuickOrderResult | RaketaQuickOrderQueued>('/admin/raketa/quick-order', payload, {
-      timeout: 65000,
-    });
+    const response = await apiClient.post<RaketaQuickOrderResult | RaketaQuickOrderQueued>(
+      '/admin/raketa/quick-order',
+      payload,
+      {
+        timeout: 65000,
+      },
+    );
     return response.data;
   },
   async getOrderById(id: string): Promise<StaffOrderDetailsDto> {
@@ -453,11 +511,17 @@ export const adminApi = {
     return response.data;
   },
   async updateOrderStatus(id: string, status: string): Promise<StaffOrderDetailsDto> {
-    const response = await apiClient.post<StaffOrderDetailsDto>(`/admin/orders/${id}/status`, { status });
+    const response = await apiClient.post<StaffOrderDetailsDto>(`/admin/orders/${id}/status`, {
+      status,
+    });
     return response.data;
   },
   // RAKETA forwarder automation
-  async setChinaTrack(id: string, itemId: string, chinaTrackNumber: string): Promise<StaffOrderDetailsDto> {
+  async setChinaTrack(
+    id: string,
+    itemId: string,
+    chinaTrackNumber: string,
+  ): Promise<StaffOrderDetailsDto> {
     const response = await apiClient.post<StaffOrderDetailsDto>(
       `/admin/orders/${id}/china-track`,
       { itemId, chinaTrackNumber },
@@ -466,7 +530,10 @@ export const adminApi = {
     return response.data;
   },
   async setFulfillmentMode(id: string, manual: boolean): Promise<StaffOrderDetailsDto> {
-    const response = await apiClient.post<StaffOrderDetailsDto>(`/admin/orders/${id}/fulfillment-mode`, { manual });
+    const response = await apiClient.post<StaffOrderDetailsDto>(
+      `/admin/orders/${id}/fulfillment-mode`,
+      { manual },
+    );
     return response.data;
   },
   async setOrderPickupPoint(
@@ -474,14 +541,20 @@ export const adminApi = {
     pickupPoint: DeliveryPickupPoint,
     label: string,
   ): Promise<StaffOrderDetailsDto> {
-    const response = await apiClient.post<StaffOrderDetailsDto>(`/admin/orders/${id}/pickup-point`, {
-      pickupPoint,
-      label,
-    });
+    const response = await apiClient.post<StaffOrderDetailsDto>(
+      `/admin/orders/${id}/pickup-point`,
+      {
+        pickupPoint,
+        label,
+      },
+    );
     return response.data;
   },
   async setClientVisibility(id: string, hidden: boolean): Promise<StaffOrderDetailsDto> {
-    const response = await apiClient.post<StaffOrderDetailsDto>(`/admin/orders/${id}/client-visibility`, { hidden });
+    const response = await apiClient.post<StaffOrderDetailsDto>(
+      `/admin/orders/${id}/client-visibility`,
+      { hidden },
+    );
     return response.data;
   },
   async assignRaketaDelivery(id: string): Promise<StaffOrderDetailsDto> {
@@ -493,11 +566,15 @@ export const adminApi = {
     return response.data;
   },
   async setTrackCode(id: string, trackCode: string): Promise<StaffOrderDetailsDto> {
-    const response = await apiClient.post<StaffOrderDetailsDto>(`/admin/orders/${id}/track-code`, { trackCode });
+    const response = await apiClient.post<StaffOrderDetailsDto>(`/admin/orders/${id}/track-code`, {
+      trackCode,
+    });
     return response.data;
   },
   async cancelOrder(id: string, reason?: string): Promise<StaffOrderDetailsDto> {
-    const response = await apiClient.post<StaffOrderDetailsDto>(`/admin/orders/${id}/cancel`, { reason });
+    const response = await apiClient.post<StaffOrderDetailsDto>(`/admin/orders/${id}/cancel`, {
+      reason,
+    });
     return response.data;
   },
   async restoreOrder(id: string): Promise<StaffOrderDetailsDto> {
@@ -524,10 +601,9 @@ export const adminApi = {
     return response.data;
   },
   async setActualDuty(id: string, actualDutyRub: number): Promise<StaffOrderDetailsDto> {
-    const response = await apiClient.post<StaffOrderDetailsDto>(
-      `/admin/orders/${id}/actual-duty`,
-      { actualDutyRub },
-    );
+    const response = await apiClient.post<StaffOrderDetailsDto>(`/admin/orders/${id}/actual-duty`, {
+      actualDutyRub,
+    });
     return response.data;
   },
   async markDutyPaid(id: string): Promise<StaffOrderDetailsDto> {
@@ -558,7 +634,15 @@ export const adminApi = {
   },
 
   // Users
-  async getUsers(params: { page?: number; pageSize?: number; filter?: string; search?: string; sortBy?: string } = {}): Promise<AdminUsersResponse> {
+  async getUsers(
+    params: {
+      page?: number;
+      pageSize?: number;
+      filter?: string;
+      search?: string;
+      sortBy?: string;
+    } = {},
+  ): Promise<AdminUsersResponse> {
     const response = await apiClient.get<AdminUsersResponse>('/admin/users', { params });
     return response.data;
   },
@@ -586,7 +670,9 @@ export const adminApi = {
     return response.data as Blob;
   },
   async exportUserExcel(id: string): Promise<Blob> {
-    const response = await apiClient.get(`/admin/users/${id}/export-excel`, { responseType: 'blob' });
+    const response = await apiClient.get(`/admin/users/${id}/export-excel`, {
+      responseType: 'blob',
+    });
     return response.data as Blob;
   },
 

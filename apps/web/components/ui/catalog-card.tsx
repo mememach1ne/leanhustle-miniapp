@@ -31,7 +31,19 @@ export function CatalogCard({
       onClick={onClick}
       className="lg-surface flex min-w-0 flex-col overflow-hidden rounded-[22px] text-left transition active:scale-[0.97]"
     >
-      <div className="aspect-square w-full shrink-0 bg-white">
+      <div className="relative aspect-square w-full shrink-0 bg-white">
+        {product.match ? (
+          <span
+            className={[
+              'absolute left-2 top-2 rounded-full px-2 py-0.5 text-[10px] font-semibold',
+              product.match === 'same'
+                ? 'bg-[var(--accent)] text-[var(--accent-ink)]'
+                : 'bg-black/70 text-white',
+            ].join(' ')}
+          >
+            {product.match === 'same' ? 'Совпадение' : 'Похоже'}
+          </span>
+        ) : null}
         <img
           src={product.imageUrl}
           alt={product.title}

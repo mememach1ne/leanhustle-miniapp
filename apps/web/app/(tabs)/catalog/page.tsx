@@ -1,6 +1,6 @@
 'use client';
 
-import type { CatalogSortKey, CatalogTypeOption } from '@lean-poizon/shared';
+import type { CatalogProductDto, CatalogSortKey, CatalogTypeOption } from '@lean-poizon/shared';
 import { CATALOG_TYPE_OPTIONS } from '@lean-poizon/shared';
 import axios from 'axios';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -9,16 +9,28 @@ import { CatalogFilterDropdown } from '../../../components/ui/catalog-filter-dro
 import { CatalogGrid } from '../../../components/ui/catalog-grid';
 import { CatalogHelpPopover } from '../../../components/ui/catalog-help-popover';
 import { CatalogProductModal } from '../../../components/ui/catalog-product-modal';
-import { SearchIcon } from '../../../components/ui/icons';
+import { CameraIcon, SearchIcon } from '../../../components/ui/icons';
 import { PageSection } from '../../../components/ui/page-section';
 import { catalogApi } from '../../../lib/api-client';
 import { CATALOG_TYPE_LABELS_RU } from '../../../lib/catalog-type-labels';
 import { extractAxiosMessage } from '../../../lib/error-utils';
+import { shrinkImage } from '../../../lib/shrink-image';
 import { hapticImpact } from '../../../lib/telegram-web-app';
 import { useCatalogStore } from '../../../store/catalog-store';
 
 const PAGE_LIMIT = 30;
 const SEARCH_DEBOUNCE_MS = 500;
+/** While Poizon itself is searched in the background, page 1 is asked again this often. */
+const SEARCH_POLL_MS = 5000;
+const SEARCH_POLL_MAX = 10;
+
+interface PhotoState {
+  preview: string;
+  status: 'loading' | 'done' | 'error';
+  understood: string | null;
+  items: CatalogProductDto[];
+  error: string | null;
+}
 
 const TYPE_OPTIONS = CATALOG_TYPE_OPTIONS.map((type) => ({
   value: type,
@@ -44,6 +56,11 @@ export default function CatalogPage() {
   const [quickViewSpuId, setQuickViewSpuId] = useState<string | null>(null);
   const isFetchingRef = useRef(false);
   const requestIdRef = useRef(0);
+  const pollCountRef = useRef(0);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const [understood, setUnderstood] = useState<string | null>(null);
+  const [searching, setSearching] = useState(false);
+  const [photo, setPhoto] = useState<PhotoState | null>(null);
 
   const selectedType = useCatalogStore((state) => state.selectedType);
   const sort = useCatalogStore((state) => state.sort);
@@ -91,6 +108,11 @@ export default function CatalogPage() {
           : await catalogApi.list({ page: targetPage, limit: PAGE_LIMIT, sort });
         if (requestId !== requestIdRef.current) return;
         setPageResult(response.items, targetPage, response.hasMore, targetPage > 1);
+        if (targetPage === 1) {
+          pollCountRef.current = 0;
+          setUnderstood(hasFilters ? (response.understood ?? null) : null);
+          setSearching(Boolean(hasFilters && response.searching));
+        }
       } catch (requestError) {
         if (requestId !== requestIdRef.current) return;
         setError(
@@ -102,7 +124,16 @@ export default function CatalogPage() {
         if (requestId === requestIdRef.current) isFetchingRef.current = false;
       }
     },
-    [hasFilters, selectedType, debouncedQuery, sort, startInitialLoad, startLoadMore, setPageResult, setError],
+    [
+      hasFilters,
+      selectedType,
+      debouncedQuery,
+      sort,
+      startInitialLoad,
+      startLoadMore,
+      setPageResult,
+      setError,
+    ],
   );
 
   // Debounce free-text typing into debouncedQuery (which drives the fetch)
@@ -133,6 +164,71 @@ export default function CatalogPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  // Poizon is being searched in the background — quietly ask for page 1
+  // again until the new cards are in (or it gives up).
+  useEffect(() => {
+    if (!searching || !hasFilters) return;
+    const requestId = requestIdRef.current;
+    const handle = setTimeout(async () => {
+      try {
+        const response = await catalogApi.search({
+          type: selectedType ?? undefined,
+          q: debouncedQuery || undefined,
+          sort,
+          page: 1,
+          limit: PAGE_LIMIT,
+        });
+        if (requestId !== requestIdRef.current) return;
+        pollCountRef.current += 1;
+        if (response.items.length >= items.length) {
+          setPageResult(response.items, 1, response.hasMore, false);
+        }
+        setSearching(Boolean(response.searching) && pollCountRef.current < SEARCH_POLL_MAX);
+      } catch {
+        setSearching(false);
+      }
+    }, SEARCH_POLL_MS);
+    return () => clearTimeout(handle);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [searching, items.length, hasFilters, selectedType, debouncedQuery, sort]);
+
+  const searchByPhoto = useCallback(async (file: File) => {
+    hapticImpact('light');
+    let preview = '';
+    try {
+      preview = await shrinkImage(file);
+    } catch {
+      setPhoto({
+        preview: '',
+        status: 'error',
+        understood: null,
+        items: [],
+        error: 'Не получилось открыть фото — попробуйте другое.',
+      });
+      return;
+    }
+    setPhoto({ preview, status: 'loading', understood: null, items: [], error: null });
+    try {
+      const result = await catalogApi.photoSearch(preview);
+      setPhoto({
+        preview,
+        status: 'done',
+        understood: result.understood,
+        items: result.items,
+        error: null,
+      });
+    } catch (photoError) {
+      setPhoto({
+        preview,
+        status: 'error',
+        understood: null,
+        items: [],
+        error:
+          extractAxiosMessage(photoError) ?? 'Не получилось найти по фото — попробуйте ещё раз.',
+      });
+    }
+  }, []);
+
   const loadMore = useCallback(() => {
     if (isFetchingRef.current || !hasMore) return;
     void loadPage(page + 1);
@@ -153,15 +249,39 @@ export default function CatalogPage() {
         Магазин
       </h1>
 
-      <div className="flex items-center gap-2">
-        <label className="lg-surface flex h-[46px] flex-1 items-center gap-2 rounded-2xl px-3.5 text-[var(--muted)] transition focus-within:border-[var(--accent)]">
+      <div className="flex items-center gap-2 lg:max-w-3xl">
+        <label className="lg-surface flex h-[46px] flex-1 items-center gap-2 rounded-2xl pl-3.5 pr-1.5 text-[var(--muted)] transition focus-within:border-[var(--accent)] lg:h-[52px]">
           <SearchIcon className="h-5 w-5 shrink-0" />
           <input
             type="text"
             value={searchText}
-            onChange={(event) => setSearchText(event.target.value)}
-            placeholder="Поиск: например, nike"
-            className="w-full bg-transparent text-[15px] text-white outline-none placeholder:text-[var(--muted)]"
+            onChange={(event) => {
+              setSearchText(event.target.value);
+              if (photo) setPhoto(null);
+            }}
+            placeholder="Название, бренд или артикул"
+            className="min-w-0 flex-1 bg-transparent text-[15px] text-white outline-none placeholder:text-[var(--muted)]"
+          />
+          <button
+            type="button"
+            onClick={() => fileInputRef.current?.click()}
+            aria-label="Найти по фото"
+            title="Найти по фото"
+            className="flex h-9 shrink-0 items-center gap-1.5 rounded-xl px-2.5 text-[var(--accent)] transition hover:bg-white/5 active:scale-95 lg:h-10 lg:px-3"
+          >
+            <CameraIcon className="h-5 w-5" />
+            <span className="hidden text-sm font-medium lg:inline">По фото</span>
+          </button>
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept="image/*"
+            className="hidden"
+            onChange={(event) => {
+              const file = event.target.files?.[0];
+              event.target.value = '';
+              if (file) void searchByPhoto(file);
+            }}
           />
         </label>
         <CatalogHelpPopover
@@ -170,7 +290,60 @@ export default function CatalogPage() {
         />
       </div>
 
-      <div className="flex flex-wrap gap-2">
+      {photo ? (
+        <div className="lg-surface flex items-center gap-3 rounded-2xl p-2.5 lg:max-w-3xl">
+          {photo.preview ? (
+            <img
+              src={photo.preview}
+              alt=""
+              className="h-12 w-12 shrink-0 rounded-xl object-cover"
+            />
+          ) : null}
+          <div className="min-w-0 flex-1">
+            <p className="text-xs text-[var(--muted)]">Поиск по фото</p>
+            <p className="truncate text-sm font-semibold text-white">
+              {photo.status === 'loading'
+                ? 'Определяем товар…'
+                : photo.status === 'error'
+                  ? 'Не получилось'
+                  : (photo.understood ?? 'Товар на фото не распознан')}
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => setPhoto(null)}
+            aria-label="Закрыть поиск по фото"
+            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-white/60 transition hover:bg-white/5"
+          >
+            <svg
+              viewBox="0 0 24 24"
+              className="h-5 w-5"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth={2}
+              strokeLinecap="round"
+            >
+              <path d="M6 6l12 12M18 6L6 18" />
+            </svg>
+          </button>
+        </div>
+      ) : hasFilters && (understood || searching) ? (
+        <p className="-mt-1 flex items-center gap-2 px-1 text-xs text-[var(--muted)]">
+          {understood ? (
+            <span className="truncate">
+              Ищем: <span className="text-white/80">{understood}</span>
+            </span>
+          ) : null}
+          {searching ? (
+            <span className="flex shrink-0 items-center gap-1.5 text-[var(--accent)]">
+              <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-[var(--accent)]" />
+              ищем ещё на Poizon
+            </span>
+          ) : null}
+        </p>
+      ) : null}
+
+      <div className={photo ? 'hidden' : 'flex flex-wrap gap-2'}>
         <CatalogFilterDropdown
           idleLabel="Все категории"
           options={TYPE_OPTIONS}
@@ -195,28 +368,47 @@ export default function CatalogPage() {
         />
       </div>
 
-      <CatalogGrid
-        items={items}
-        isLoadingInitial={isLoadingInitial}
-        isLoadingMore={isLoadingMore}
-        hasMore={hasMore}
-        error={error}
-        onLoadMore={loadMore}
-        onRetry={retry}
-        onItemClick={openProduct}
-        loadingTitle={hasFilters ? 'Ищем товары' : 'Загружаем магазин'}
-        loadingDescription={
-          hasFilters
-            ? 'Может занять до 20 секунд для нового запроса.'
-            : 'Собираем самые популярные товары Poizon.'
-        }
-        emptyTitle={hasFilters ? 'Ничего не найдено' : 'Магазин пока пуст'}
-        emptyDescription={
-          hasFilters
-            ? 'Попробуйте другой запрос или категорию.'
-            : 'Каталог обновляется — загляните немного позже.'
-        }
-      />
+      {photo ? (
+        <CatalogGrid
+          items={photo.items}
+          isLoadingInitial={photo.status === 'loading'}
+          isLoadingMore={false}
+          hasMore={false}
+          error={photo.error}
+          onLoadMore={() => undefined}
+          onRetry={() => fileInputRef.current?.click()}
+          onItemClick={openProduct}
+          loadingTitle="Ищем по фото"
+          loadingDescription="Определяем товар и подбираем похожие — до 40 секунд."
+          emptyTitle="Ничего похожего не нашли"
+          emptyDescription="Попробуйте другое фото, где товар виден целиком, или найдите его по названию."
+        />
+      ) : (
+        <CatalogGrid
+          items={items}
+          isLoadingInitial={isLoadingInitial}
+          isLoadingMore={isLoadingMore}
+          hasMore={hasMore}
+          error={error}
+          onLoadMore={loadMore}
+          onRetry={retry}
+          onItemClick={openProduct}
+          loadingTitle={hasFilters ? 'Ищем товары' : 'Загружаем магазин'}
+          loadingDescription={
+            hasFilters ? 'Обычно меньше секунды.' : 'Собираем самые популярные товары Poizon.'
+          }
+          emptyTitle={
+            hasFilters ? (searching ? 'Ищем на Poizon' : 'Ничего не найдено') : 'Магазин пока пуст'
+          }
+          emptyDescription={
+            hasFilters
+              ? searching
+                ? 'Ищем этот товар на Poizon — подождите несколько секунд.'
+                : 'Попробуйте написать иначе, по-английски или найти по фото.'
+              : 'Каталог обновляется — загляните немного позже.'
+          }
+        />
+      )}
 
       {quickViewSpuId ? (
         <CatalogProductModal spuId={quickViewSpuId} onClose={() => setQuickViewSpuId(null)} />
