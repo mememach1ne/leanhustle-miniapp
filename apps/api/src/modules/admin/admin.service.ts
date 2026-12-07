@@ -321,6 +321,7 @@ export class AdminService {
       ordersCount: user._count.orders,
       averageCheckRub,
       totalProfitRub,
+      commissionPercent: user.commissionPercent != null ? Number(user.commissionPercent) : null,
       orders: user.orders.map(mapOrderToStaffListItemDto),
     };
   }

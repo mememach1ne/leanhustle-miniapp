@@ -39,5 +39,7 @@ export interface AdminUserDetailDto {
   ordersCount: number;
   averageCheckRub: number;
   totalProfitRub: number;
+  /** Personal commission % (friends), null = usual. */
+  commissionPercent: number | null;
   orders: StaffOrderListItemDto[];
 }

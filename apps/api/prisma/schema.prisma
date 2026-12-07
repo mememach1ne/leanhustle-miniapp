@@ -61,6 +61,8 @@ model User {
   /// Who invited this user (set once, on the first visit through a ref link).
   referredById             String?   @map("referred_by_id") @db.Uuid
   referredAt               DateTime? @map("referred_at") @db.Timestamptz(6)
+  /// Personal commission % set by the owner (friends: 0). Null = usual commission + loyalty.
+  commissionPercent        Decimal?  @map("commission_percent") @db.Decimal(5, 2)
 
   cart                 Cart?
   orders               Order[]
@@ -71,6 +73,7 @@ model User {
   referralRewards      ReferralReward[]      @relation("RewardReferrer")
   referredRewards      ReferralReward[]      @relation("RewardReferred")
   referralPayouts      ReferralPayout[]
+  promoActivations     PromoActivation[]
 
   @@index([lastActiveAt], map: "users_last_active_at_idx")
   @@index([referredById], map: "users_referred_by_id_idx")
@@ -197,6 +200,8 @@ model Order {
   fulfillmentManual             Boolean        @default(false) @map("fulfillment_manual")
   /// Hidden from the client (list, page, tracking) while staff fix the order.
   hiddenFromClient              Boolean        @default(false) @map("hidden_from_client")
+  /// Promo activation this order used (given back on cancel).
+  promoActivationId             String?        @map("promo_activation_id") @db.Uuid
   raketaRecipientId             String?        @map("raketa_recipient_id") @db.VarChar(64)
   raketaAddressId               String?        @map("raketa_address_id") @db.VarChar(64)
   raketaDeliveryAssignedAt      DateTime?      @map("raketa_delivery_assigned_at") @db.Timestamptz(6)
@@ -789,4 +794,37 @@ model TonPayment {
   @@index([orderId], map: "ton_payments_order_idx")
   @@index([status], map: "ton_payments_status_idx")
   @@map("ton_payments")
+}
+
+/// Promo code that lowers the commission (channel giveaways): text code or link startapp=promo_<code>.
+model PromoCode {
+  id                  String            @id @default(uuid()) @db.Uuid
+  code                String            @unique @db.VarChar(32)
+  /// minus: commission − value p.p.; set: commission becomes value %.
+  kind                String            @db.VarChar(8)
+  value               Decimal           @db.Decimal(5, 2)
+  maxActivations      Int?              @map("max_activations")
+  activations         Int               @default(0)
+  ordersPerActivation Int               @default(1) @map("orders_per_activation")
+  expiresAt           DateTime?         @map("expires_at") @db.Timestamptz(6)
+  note                String?           @db.VarChar(200)
+  active              Boolean           @default(true)
+  createdAt           DateTime          @default(now()) @map("created_at") @db.Timestamptz(6)
+  uses                PromoActivation[]
+
+  @@map("promo_codes")
+}
+
+model PromoActivation {
+  id          String    @id @default(uuid()) @db.Uuid
+  promoId     String    @map("promo_id") @db.Uuid
+  userId      String    @map("user_id") @db.Uuid
+  ordersLeft  Int       @map("orders_left")
+  activatedAt DateTime  @default(now()) @map("activated_at") @db.Timestamptz(6)
+  promo       PromoCode @relation(fields: [promoId], references: [id], onDelete: Cascade)
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([promoId, userId], map: "promo_activations_promo_user_key")
+  @@index([userId], map: "promo_activations_user_idx")
+  @@map("promo_activations")
 }

@@ -15,6 +15,7 @@ import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useState } from 'react';
 
 import { PartnerProfitPanel } from '../../../components/admin/partner-profit-panel';
+import { PromoPanel } from '../../../components/admin/promo-panel';
 import { AnalyticsPanel } from '../../../components/ui/analytics-panel';
 import { EmptyState } from '../../../components/ui/empty-state';
 import { FeedbackMessage } from '../../../components/ui/feedback-message';
@@ -26,7 +27,7 @@ import { adminApi } from '../../../lib/api-client';
 import { extractAxiosMessage } from '../../../lib/error-utils';
 import { useAuthStore } from '../../../store/auth-store';
 
-type AdminTab = 'analytics' | 'orders' | 'settings' | 'users' | 'profit';
+type AdminTab = 'analytics' | 'orders' | 'settings' | 'users' | 'promos' | 'profit';
 
 const STATUS_COLORS: Record<string, string> = {
   CREATED: 'bg-blue-400/15 text-blue-300 border-blue-300/30',
@@ -57,7 +58,7 @@ export default function AdminPage() {
   // The profit/earnings split is sensitive — admins only.
   const tabs: AdminTab[] =
     user.staffRole === 'ADMIN'
-      ? ['analytics', 'orders', 'settings', 'users', 'profit']
+      ? ['analytics', 'orders', 'settings', 'users', 'promos', 'profit']
       : ['analytics', 'orders', 'settings', 'users'];
 
   const tabLabel = (tab: AdminTab): string => {
@@ -70,6 +71,8 @@ export default function AdminPage() {
         return 'Настройки';
       case 'users':
         return 'Клиенты';
+      case 'promos':
+        return 'Промокоды';
       case 'profit':
         return '💰 Прибыль';
     }
@@ -100,6 +103,7 @@ export default function AdminPage() {
       {activeTab === 'orders' ? <OrdersPanel /> : null}
       {activeTab === 'settings' ? <SettingsPanel /> : null}
       {activeTab === 'users' ? <UsersPanel /> : null}
+      {activeTab === 'promos' ? <PromoPanel /> : null}
       {activeTab === 'profit' ? (
         <>
           <PartnerProfitPanel />

@@ -1,6 +1,13 @@
-import type { LoyaltyStatusDto, LoyaltyTier } from '@lean-poizon/shared';
+import type {
+  LoyaltyStatusDto,
+  LoyaltyTier,
+  MyCommissionDto,
+  MyPromoDto,
+  PromoActivateResponse,
+  PromoKind,
+} from '@lean-poizon/shared';
 import { DEFAULT_LOYALTY_TIERS } from '@lean-poizon/shared';
-import { Inject, Injectable } from '@nestjs/common';
+import { Inject, Injectable, Logger } from '@nestjs/common';
 import { type BusinessSettings, OrderStatus, Prisma, type User } from '@prisma/client';
 
 import { PrismaService } from '../../prisma/prisma.service';
@@ -33,6 +40,7 @@ type PrismaClientLike = PrismaService | Prisma.TransactionClient;
 
 @Injectable()
 export class LoyaltyService {
+  private readonly logger = new Logger(LoyaltyService.name);
   private readonly prisma: PrismaService;
   private readonly settingsService: SettingsService;
 
@@ -58,24 +66,203 @@ export class LoyaltyService {
   }
 
   /**
-   * Effective commission discount (percentage points) for a user right now.
-   * Returns 0 when the program is off.
+   * Commission discount (percentage points) for a user right now — what every
+   * price (product card, cart, checkout, chat «Расчёт») subtracts from the
+   * commission. Personal commission wins outright; otherwise loyalty plus the
+   * best activated promo (`promo: false` — staff manual orders — skips promos).
    */
   async getDiscountPercentPoints(
     user: Pick<User, 'id'>,
     settings?: BusinessSettings,
     client: PrismaClientLike = this.prisma,
+    opts: { promo?: boolean } = {},
   ): Promise<number> {
-    const resolvedSettings = settings ?? (await this.settingsService.getCurrentSettings());
+    return (await this.commissionFor(user, settings, client, opts)).points;
+  }
 
-    if (!resolvedSettings.loyaltyEnabled) {
-      return 0;
+  /** The discount plus where it came from (checkout needs the promo to use it up). */
+  async commissionFor(
+    user: Pick<User, 'id'>,
+    settings?: BusinessSettings,
+    client: PrismaClientLike = this.prisma,
+    opts: { promo?: boolean } = {},
+  ): Promise<{
+    points: number;
+    basePercent: number;
+    personalPercent: number | null;
+    activationId: string | null;
+    applied: MyPromoDto | null;
+    promos: MyPromoDto[];
+  }> {
+    const resolvedSettings = settings ?? (await this.settingsService.getCurrentSettings());
+    const base = Number(resolvedSettings.commissionPercent);
+    const row = await client.user.findUnique({
+      where: { id: user.id },
+      select: { commissionPercent: true },
+    });
+    const personal = row?.commissionPercent != null ? Number(row.commissionPercent) : null;
+    if (personal !== null) {
+      return {
+        points: Math.max(0, base - personal),
+        basePercent: base,
+        personalPercent: personal,
+        activationId: null,
+        applied: null,
+        promos: [],
+      };
     }
 
-    const spentUsd = await this.getSpentUsd(user.id, client);
-    const tiers = this.readTiers(resolvedSettings);
+    let loyaltyPoints = 0;
+    if (resolvedSettings.loyaltyEnabled) {
+      const spentUsd = await this.getSpentUsd(user.id, client);
+      loyaltyPoints = this.resolveLadder(
+        spentUsd,
+        this.readTiers(resolvedSettings),
+      ).discountPercentPoints;
+    }
 
-    return this.resolveLadder(spentUsd, tiers).discountPercentPoints;
+    const promos = opts.promo === false ? [] : await this.usablePromos(user.id, client);
+    let points = loyaltyPoints;
+    let best: (typeof promos)[number] | null = null;
+    for (const p of promos) {
+      const withPromo =
+        p.kind === 'set' ? Math.max(loyaltyPoints, base - p.value) : loyaltyPoints + p.value;
+      if (withPromo > points) {
+        points = withPromo;
+        best = p;
+      }
+    }
+    return {
+      points: Math.min(base, Math.max(0, points)),
+      basePercent: base,
+      personalPercent: null,
+      activationId: best?.activationId ?? null,
+      applied: best ? toMyPromo(best) : null,
+      promos: promos.map(toMyPromo),
+    };
+  }
+
+  /** Activated, unused, unexpired promos of a user. */
+  private async usablePromos(
+    userId: string,
+    client: PrismaClientLike,
+  ): Promise<Array<MyPromoDto & { activationId: string }>> {
+    const now = new Date();
+    const rows = await client.promoActivation.findMany({
+      where: {
+        userId,
+        ordersLeft: { gt: 0 },
+        promo: { active: true, OR: [{ expiresAt: null }, { expiresAt: { gt: now } }] },
+      },
+      include: { promo: true },
+      orderBy: { activatedAt: 'asc' },
+    });
+    return rows.map((r) => ({
+      activationId: r.id,
+      code: r.promo.code,
+      kind: r.promo.kind as PromoKind,
+      value: Number(r.promo.value),
+      ordersLeft: r.ordersLeft,
+      expiresAt: r.promo.expiresAt?.toISOString() ?? null,
+    }));
+  }
+
+  /** Commission summary for the client's «Лояльность» page. */
+  async getMyCommission(user: Pick<User, 'id'>): Promise<MyCommissionDto> {
+    const c = await this.commissionFor(user);
+    return {
+      basePercent: c.basePercent,
+      effectivePercent: Math.max(0, Math.round((c.basePercent - c.points) * 100) / 100),
+      personalPercent: c.personalPercent,
+      applied: c.applied,
+      promos: c.promos,
+    };
+  }
+
+  /** The order used this promo: one order less on the activation, remembered on the order. */
+  async usePromo(activationId: string, orderId: string, client: PrismaClientLike): Promise<void> {
+    const { count } = await client.promoActivation.updateMany({
+      where: { id: activationId, ordersLeft: { gt: 0 } },
+      data: { ordersLeft: { decrement: 1 } },
+    });
+    if (count) {
+      await client.order.update({
+        where: { id: orderId },
+        data: { promoActivationId: activationId },
+      });
+    }
+  }
+
+  /** Cancelled order gives its promo back. */
+  async releasePromo(orderId: string, client: PrismaClientLike): Promise<void> {
+    const order = await client.order.findUnique({
+      where: { id: orderId },
+      select: { promoActivationId: true },
+    });
+    if (!order?.promoActivationId) return;
+    await client.promoActivation.updateMany({
+      where: { id: order.promoActivationId },
+      data: { ordersLeft: { increment: 1 } },
+    });
+    await client.order.update({ where: { id: orderId }, data: { promoActivationId: null } });
+  }
+
+  /** Client enters a code (or opens a promo link). */
+  async activatePromo(user: Pick<User, 'id'>, raw: string): Promise<PromoActivateResponse> {
+    const code = normalizePromoCode(raw);
+    if (!code) return { ok: false, message: 'Введите промокод.' };
+    const promo = await this.prisma.promoCode.findUnique({ where: { code } });
+    if (!promo || !promo.active) return { ok: false, message: 'Такого промокода нет.' };
+    if (promo.expiresAt && promo.expiresAt <= new Date())
+      return { ok: false, message: 'Срок действия промокода закончился.' };
+
+    const mine = await this.prisma.promoActivation.findUnique({
+      where: { promoId_userId: { promoId: promo.id, userId: user.id } },
+    });
+    const dto = (ordersLeft: number): MyPromoDto => ({
+      code: promo.code,
+      kind: promo.kind as PromoKind,
+      value: Number(promo.value),
+      ordersLeft,
+      expiresAt: promo.expiresAt?.toISOString() ?? null,
+    });
+    if (mine) {
+      return mine.ordersLeft > 0
+        ? {
+            ok: true,
+            message: 'Промокод уже у вас — применится к следующему заказу.',
+            promo: dto(mine.ordersLeft),
+          }
+        : { ok: false, message: 'Вы уже использовали этот промокод.' };
+    }
+
+    try {
+      await this.prisma.$transaction(async (tx) => {
+        const { count } = await tx.promoCode.updateMany({
+          where: {
+            id: promo.id,
+            ...(promo.maxActivations ? { activations: { lt: promo.maxActivations } } : {}),
+          },
+          data: { activations: { increment: 1 } },
+        });
+        if (!count) throw new PromoTakenError();
+        await tx.promoActivation.create({
+          data: { promoId: promo.id, userId: user.id, ordersLeft: promo.ordersPerActivation },
+        });
+      });
+    } catch (error) {
+      if (error instanceof PromoTakenError)
+        return { ok: false, message: 'Этот промокод уже активировали — успейте в следующий раз.' };
+      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002')
+        return { ok: true, message: 'Промокод уже у вас.', promo: dto(promo.ordersPerActivation) };
+      throw error;
+    }
+    this.logger.log(`Promo ${promo.code} activated by ${user.id}`);
+    return {
+      ok: true,
+      message: 'Промокод активирован — скидка применится к следующему заказу.',
+      promo: dto(promo.ordersPerActivation),
+    };
   }
 
   /** Full loyalty status for the profile teaser. */
@@ -161,7 +348,12 @@ export class LoyaltyService {
       const thresholdUsd = Number(record.thresholdUsd);
       const discountPercentPoints = Number(record.discountPercentPoints);
 
-      if (!key || !name || !Number.isFinite(thresholdUsd) || !Number.isFinite(discountPercentPoints)) {
+      if (
+        !key ||
+        !name ||
+        !Number.isFinite(thresholdUsd) ||
+        !Number.isFinite(discountPercentPoints)
+      ) {
         continue;
       }
 
@@ -174,4 +366,43 @@ export class LoyaltyService {
 
     return tiers.sort((a, b) => a.thresholdUsd - b.thresholdUsd);
   }
+}
+
+class PromoTakenError extends Error {}
+
+/** Russian letters that look like Latin ones (typed on a Russian keyboard). */
+const LOOKALIKE: Record<string, string> = {
+  А: 'A',
+  В: 'B',
+  Е: 'E',
+  К: 'K',
+  М: 'M',
+  Н: 'H',
+  О: 'O',
+  Р: 'P',
+  С: 'C',
+  Т: 'T',
+  Х: 'X',
+  У: 'Y',
+};
+
+/** «lh ny25», «promo_LHNY25», «LН…» with a Russian Н → «LHNY25». */
+export function normalizePromoCode(raw: string): string {
+  return raw
+    .trim()
+    .replace(/^promo_/i, '')
+    .toUpperCase()
+    .replace(/[А-ЯЁ]/g, (c) => LOOKALIKE[c] ?? c)
+    .replace(/[^A-Z0-9_-]/g, '')
+    .slice(0, 32);
+}
+
+function toMyPromo(p: MyPromoDto): MyPromoDto {
+  return {
+    code: p.code,
+    kind: p.kind,
+    value: p.value,
+    ordersLeft: p.ordersLeft,
+    expiresAt: p.expiresAt,
+  };
 }

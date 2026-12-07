@@ -13,6 +13,7 @@ import { PageSection } from '../../../../../components/ui/page-section';
 import { SectionCard } from '../../../../../components/ui/section-card';
 import { adminApi } from '../../../../../lib/api-client';
 import { extractAxiosMessage } from '../../../../../lib/error-utils';
+import { useAuthStore } from '../../../../../store/auth-store';
 
 const STATUS_COLORS: Record<string, string> = {
   CREATED: 'bg-blue-400/15 text-blue-300 border-blue-300/30',
@@ -30,6 +31,10 @@ export default function AdminUserDetailPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [exporting, setExporting] = useState(false);
+  const isAdmin = useAuthStore((state) => state.user?.staffRole === 'ADMIN');
+  const [commission, setCommission] = useState('');
+  const [savingCommission, setSavingCommission] = useState(false);
+  const [commissionNote, setCommissionNote] = useState<string | null>(null);
 
   useEffect(() => {
     void loadUser();
@@ -41,6 +46,7 @@ export default function AdminUserDetailPage() {
     try {
       const data = await adminApi.getUserById(id);
       setUser(data);
+      setCommission(data.commissionPercent === null ? '' : String(data.commissionPercent));
     } catch (err) {
       setError(extractAxiosMessage(err) ?? 'Пользователь не найден');
     } finally {
@@ -63,6 +69,25 @@ export default function AdminUserDetailPage() {
       setError(extractAxiosMessage(err) ?? 'Ошибка экспорта');
     } finally {
       setExporting(false);
+    }
+  };
+
+  const saveCommission = async (value: number | null) => {
+    setSavingCommission(true);
+    setCommissionNote(null);
+    try {
+      const result = await adminApi.setUserCommission(id, value);
+      setCommission(result.commissionPercent === null ? '' : String(result.commissionPercent));
+      setUser((u) => (u ? { ...u, commissionPercent: result.commissionPercent } : u));
+      setCommissionNote(
+        result.commissionPercent === null
+          ? 'Обычная комиссия и скидки лояльности.'
+          : `Сохранено: все цены клиента — с комиссией ${result.commissionPercent}%.`,
+      );
+    } catch (err) {
+      setCommissionNote(extractAxiosMessage(err) ?? 'Не удалось сохранить');
+    } finally {
+      setSavingCommission(false);
     }
   };
 
@@ -131,6 +156,49 @@ export default function AdminUserDetailPage() {
         </div>
       </SectionCard>
 
+      {isAdmin ? (
+        <SectionCard>
+          <h3 className="text-sm font-semibold text-white">Комиссия клиента</h3>
+          <p className="mt-1 text-xs leading-5 text-white/50">
+            Для друзей — например 0%. Заменяет обычную комиссию, скидки лояльности и промокоды на
+            все новые заказы.
+          </p>
+          <div className="mt-3 flex gap-2">
+            <div className="relative min-w-0 flex-1">
+              <input
+                inputMode="decimal"
+                value={commission}
+                onChange={(e) => setCommission(e.target.value.replace(/[^\d.,]/g, ''))}
+                placeholder="обычная"
+                className="h-11 w-full rounded-[14px] border border-white/10 bg-white/5 pl-3 pr-8 text-sm text-white outline-none placeholder:text-white/30 focus:border-[var(--accent)]"
+              />
+              <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-sm text-white/40">
+                %
+              </span>
+            </div>
+            <button
+              type="button"
+              disabled={savingCommission || commission.trim() === ''}
+              onClick={() => saveCommission(Number(commission.replace(',', '.')))}
+              className="h-11 shrink-0 rounded-[14px] bg-[var(--accent)] px-4 text-sm font-semibold text-slate-950 disabled:opacity-40"
+            >
+              Сохранить
+            </button>
+            {user.commissionPercent !== null ? (
+              <button
+                type="button"
+                disabled={savingCommission}
+                onClick={() => saveCommission(null)}
+                className="h-11 shrink-0 rounded-[14px] border border-white/10 px-3 text-sm text-white/70 disabled:opacity-40"
+              >
+                Сбросить
+              </button>
+            ) : null}
+          </div>
+          {commissionNote ? <p className="mt-2 text-xs text-white/60">{commissionNote}</p> : null}
+        </SectionCard>
+      ) : null}
+
       {/* Export button */}
       {user.ordersCount > 0 ? (
         <button
@@ -145,17 +213,14 @@ export default function AdminUserDetailPage() {
 
       {/* Orders */}
       <SectionCard>
-        <h3 className="mb-3 text-sm font-semibold text-white">
-          Заказы ({user.orders.length})
-        </h3>
+        <h3 className="mb-3 text-sm font-semibold text-white">Заказы ({user.orders.length})</h3>
 
         {user.orders.length === 0 ? (
           <p className="py-4 text-center text-sm text-white/40">У клиента нет заказов</p>
         ) : (
           <div className="space-y-3">
             {user.orders.map((order) => {
-              const statusLabel =
-                ORDER_STATUS_LABELS[order.status as OrderStatus] ?? order.status;
+              const statusLabel = ORDER_STATUS_LABELS[order.status as OrderStatus] ?? order.status;
               const statusColor =
                 STATUS_COLORS[order.status] ?? 'bg-white/10 text-white border-white/20';
 
@@ -165,9 +230,7 @@ export default function AdminUserDetailPage() {
                     <div className="flex items-start justify-between gap-2">
                       <div className="min-w-0 flex-1">
                         <div className="flex items-center gap-2">
-                          <span className="text-sm font-bold text-white">
-                            {order.orderNumber}
-                          </span>
+                          <span className="text-sm font-bold text-white">{order.orderNumber}</span>
                           <span
                             className={`shrink-0 rounded-full border px-2 py-0.5 text-[10px] font-semibold ${statusColor}`}
                           >
@@ -177,20 +240,21 @@ export default function AdminUserDetailPage() {
                         <p className="mt-1 text-xs text-white/50">
                           {new Date(order.createdAt).toLocaleDateString('ru-RU')}
                           {' · '}
-                          {order.itemsCount} {order.itemsCount === 1 ? 'товар' : order.itemsCount < 5 ? 'товара' : 'товаров'}
+                          {order.itemsCount}{' '}
+                          {order.itemsCount === 1
+                            ? 'товар'
+                            : order.itemsCount < 5
+                              ? 'товара'
+                              : 'товаров'}
                         </p>
                         <p className="mt-0.5 truncate text-xs text-white/40">
                           {order.previewTitle}
                         </p>
                       </div>
                       <div className="text-right">
-                        <p className="text-sm font-semibold text-white">
-                          ${order.totalUsd}
-                        </p>
+                        <p className="text-sm font-semibold text-white">${order.totalUsd}</p>
                         {order.trackCode ? (
-                          <p className="mt-0.5 text-[10px] text-emerald-300">
-                            {order.trackCode}
-                          </p>
+                          <p className="mt-0.5 text-[10px] text-emerald-300">{order.trackCode}</p>
                         ) : null}
                       </div>
                     </div>

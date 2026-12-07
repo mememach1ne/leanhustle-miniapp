@@ -2,6 +2,7 @@ import type {
   AddToCartRequest,
   AdminAnalyticsResponse,
   AdminOrdersResponse,
+  AdminPromoDto,
   AdminUserDetailDto,
   AdminUsersResponse,
   AuthPayload,
@@ -17,6 +18,7 @@ import type {
   CreateCryptoPaymentIntentRequest,
   CreateDeliveryAddressRequest,
   CreateManualOrderRequest,
+  CreatePromoRequest,
   CryptoPaymentIntentDto,
   DeliveryAddressDto,
   DeliveryCarrier,
@@ -32,6 +34,7 @@ import type {
   ManualOrderClientLookupResponse,
   ManualPricingRequest,
   ManualPricingResult,
+  MyCommissionDto,
   OrderDetailsDto,
   OrderListItemDto,
   OrderTrackingDto,
@@ -40,6 +43,7 @@ import type {
   PricingCalculationRequest,
   PricingCalculationResult,
   ProfitReportDto,
+  PromoActivateResponse,
   ReferralSummaryDto,
   ResolveProductRequest,
   SettingsAuditLogItemDto,
@@ -371,6 +375,14 @@ export const loyaltyApi = {
     const response = await apiClient.get<LoyaltyStatusDto>('/loyalty/me');
     return response.data;
   },
+  async getCommission(): Promise<MyCommissionDto> {
+    const response = await apiClient.get<MyCommissionDto>('/loyalty/commission');
+    return response.data;
+  },
+  async activatePromo(code: string): Promise<PromoActivateResponse> {
+    const response = await apiClient.post<PromoActivateResponse>('/loyalty/promo', { code });
+    return response.data;
+  },
 };
 
 export const cryptoPaymentsApi = {
@@ -648,6 +660,28 @@ export const adminApi = {
   },
   async getUserById(id: string): Promise<AdminUserDetailDto> {
     const response = await apiClient.get<AdminUserDetailDto>(`/admin/users/${id}`);
+    return response.data;
+  },
+  async setUserCommission(
+    id: string,
+    commissionPercent: number | null,
+  ): Promise<{ commissionPercent: number | null }> {
+    const response = await apiClient.patch<{ commissionPercent: number | null }>(
+      `/admin/users/${id}/commission`,
+      { commissionPercent },
+    );
+    return response.data;
+  },
+  async getPromos(): Promise<AdminPromoDto[]> {
+    const response = await apiClient.get<AdminPromoDto[]>('/admin/promos');
+    return response.data;
+  },
+  async createPromo(body: CreatePromoRequest): Promise<AdminPromoDto> {
+    const response = await apiClient.post<AdminPromoDto>('/admin/promos', body);
+    return response.data;
+  },
+  async setPromoActive(id: string, active: boolean): Promise<AdminPromoDto> {
+    const response = await apiClient.patch<AdminPromoDto>(`/admin/promos/${id}`, { active });
     return response.data;
   },
   async exportUsersExcel(): Promise<Blob> {

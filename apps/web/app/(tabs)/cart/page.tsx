@@ -5,7 +5,7 @@ import type {
   PackagingOption,
   PhotoReportOption,
 } from '@lean-poizon/shared';
-import { EXTRA_SERVICE_PRICES, PACKAGING_LABELS, PHOTO_REPORT_LABELS } from '@lean-poizon/shared';
+import { EXTRA_SERVICE_PRICES, PHOTO_REPORT_LABELS } from '@lean-poizon/shared';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
@@ -641,24 +641,30 @@ export default function CartPage() {
                       />
                       <ServiceRow
                         icon={packaging === 'crate' ? 'crate' : 'box'}
-                        title="Упаковка"
+                        title="Доп. упаковка"
                         hint={
-                          packaging === 'box'
-                            ? `${PACKAGING_LABELS.box} — лишний слой картона`
-                            : packaging === 'crate'
-                              ? `${PACKAGING_LABELS.crate} — для хрупкого`
-                              : 'Цена за каждую посылку из Китая'
+                          packaging === 'crate'
+                            ? 'Жёсткий каркас поверх посылки — только для хрупкого'
+                            : 'Товар и так приходит в своей коробке Poizon'
                         }
                         below={
-                          <Segmented<PackagingOption | null>
-                            value={packaging}
-                            onChange={setPackaging}
-                            options={[
-                              { value: null, label: 'Без упаковки' },
-                              { value: 'box', label: 'Коробка', hint: `+${EXTRA_SERVICE_PRICES.packaging.box} ₽` },
-                              { value: 'crate', label: 'Обрешётка', hint: `+${EXTRA_SERVICE_PRICES.packaging.crate} ₽` },
-                            ]}
-                          />
+                          <>
+                            <Segmented<PackagingOption | null>
+                              value={packaging}
+                              onChange={setPackaging}
+                              options={[
+                                { value: null, label: 'Не нужна' },
+                                { value: 'box', label: 'Доп. коробка', hint: `+${EXTRA_SERVICE_PRICES.packaging.box} ₽` },
+                                { value: 'crate', label: 'Обрешётка', hint: `+${EXTRA_SERVICE_PRICES.packaging.crate} ₽` },
+                              ]}
+                            />
+                            {packaging === 'box' ? (
+                              <p className="mt-2 rounded-[12px] border border-[#f5a524]/25 bg-[#f5a524]/10 px-2.5 py-2 text-[11px] leading-4 text-[#f5c46b]">
+                                Это вторая коробка поверх оригинальной коробки Poizon. Посылка станет больше, и
+                                доставка обойдётся дороже. Обычно она не нужна.
+                              </p>
+                            ) : null}
+                          </>
                         }
                       />
                       <ServiceRow

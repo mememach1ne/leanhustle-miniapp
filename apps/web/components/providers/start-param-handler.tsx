@@ -7,6 +7,7 @@ import { waitForTelegramWebApp } from '../../lib/telegram-web-app';
 
 const ORDER_PARAM = /^o_([0-9a-f-]{36})$/i;
 const PRODUCT_PARAM = /^p_(\d{1,20})$/;
+const PROMO_PARAM = /^promo_([A-Za-z0-9_-]{3,32})$/;
 
 /** Mini App path for a start parameter (null = not ours). */
 function pathFor(param: string): string | null {
@@ -14,6 +15,8 @@ function pathFor(param: string): string | null {
   if (order) return `/profile/orders/${order[1]}`;
   const product = PRODUCT_PARAM.exec(param);
   if (product) return `/calculator?spuId=${product[1]}`;
+  const promo = PROMO_PARAM.exec(param);
+  if (promo) return `/profile/loyalty?promo=${encodeURIComponent(promo[1])}`;
   if (param === 'cart') return '/cart';
   if (param === 'addr') return '/profile/delivery';
   return null;
@@ -22,7 +25,8 @@ const HANDLED_KEY = 'lh:start-param-handled';
 
 /**
  * Deep links into the Mini App from the chat cards: `?startapp=o_<orderId>`
- * (order), `p_<spuId>` (product), `cart`, `addr` (delivery addresses).
+ * (order), `p_<spuId>` (product), `promo_<code>` (activates a promo code),
+ * `cart`, `addr` (delivery addresses).
  * Handled once per launch so «Back» doesn't bounce to it again.
  */
 export function StartParamHandler() {

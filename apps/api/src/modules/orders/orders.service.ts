@@ -1,5 +1,3 @@
-import { randomBytes } from 'crypto';
-
 import type {
   CheckoutOrderResponse,
   CreateManualOrderRequest,
@@ -29,15 +27,16 @@ import {
   StaffRole,
   type User,
 } from '@prisma/client';
+import { randomBytes } from 'crypto';
 
 import { PrismaService } from '../../prisma/prisma.service';
+import { pickupPointColumns } from '../delivery-addresses/delivery-addresses.service';
 import { LoyaltyService } from '../loyalty/loyalty.service';
 import { PricingService } from '../pricing/pricing.service';
 import { RegionalDeliveryService } from '../pricing/services/regional-delivery.service';
 import { SettingsService } from '../settings/settings.service';
 import { mapUserToProfile } from '../users/mappers/user-profile.mapper';
 import { UsersService } from '../users/users.service';
-import { pickupPointColumns } from '../delivery-addresses/delivery-addresses.service';
 import { pointDeliveryColumns } from './delivery-method';
 import type { CheckoutDto } from './dto/checkout.dto';
 
@@ -207,11 +206,9 @@ export class OrdersService {
 
         // Loyalty discount (percentage points off commission), based on
         // lifetime spend before this order.
-        const loyaltyDiscount = await this.loyaltyService.getDiscountPercentPoints(
-          user,
-          settings,
-          tx,
-        );
+        // Personal commission (friends) or loyalty + the best activated promo.
+        const commission = await this.loyaltyService.commissionFor(user, settings, tx);
+        const loyaltyDiscount = commission.points;
         const effectiveCommissionPercent = this.pricingService.effectiveCommissionPercent(
           settings.commissionPercent,
           loyaltyDiscount,
@@ -331,6 +328,10 @@ export class OrdersService {
                 : null,
           })),
         });
+
+        if (commission.activationId) {
+          await this.loyaltyService.usePromo(commission.activationId, order.id, tx);
+        }
 
         await tx.orderStatusHistory.create({
           data: {
@@ -505,7 +506,9 @@ export class OrdersService {
     // Apply the client's loyalty tier (percentage points off commission) if
     // they qualify — same rule as a self-service checkout.
     const loyaltyDiscount = client
-      ? await this.loyaltyService.getDiscountPercentPoints(client, settings)
+      ? await this.loyaltyService.getDiscountPercentPoints(client, settings, undefined, {
+          promo: false,
+        })
       : 0;
     // Admin-set commission % replaces the default and the loyalty discount.
     const commissionOverride =
@@ -1434,6 +1437,7 @@ export class OrdersService {
     opts: { reason: string; changedByStaffId: string | null },
   ): Promise<void> {
     await this.prisma.$transaction(async (tx) => {
+      await this.loyaltyService.releasePromo(orderId, tx);
       await tx.order.update({
         where: { id: orderId },
         data: {

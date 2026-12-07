@@ -447,7 +447,7 @@ export default function OrderDetailsPage() {
             {order.delivery.packaging ? (
               <InfoRow
                 label="Доп. упаковка"
-                value={order.delivery.packaging === 'box' ? 'Коробка' : 'Обрешётка'}
+                value={order.delivery.packaging === 'box' ? 'Доп. коробка' : 'Обрешётка'}
               />
             ) : null}
           </div>
