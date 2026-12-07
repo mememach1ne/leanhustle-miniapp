@@ -1,4 +1,4 @@
-import type { CatalogSyncResultDto } from '@lean-poizon/shared';
+import type { CatalogSyncResultDto, DewuResolvedProduct } from '@lean-poizon/shared';
 import { CATALOG_SNAPSHOT_KEYWORDS } from '@lean-poizon/shared';
 import { ConflictException, Inject, Injectable, Logger } from '@nestjs/common';
 import { Cron, CronExpression } from '@nestjs/schedule';
@@ -7,6 +7,7 @@ import { Prisma } from '@prisma/client';
 
 import { PrismaService } from '../../../prisma/prisma.service';
 import { SettingsService } from '../../settings/settings.service';
+import { detectBrand } from '../data/catalog-brands';
 import {
   CatalogEngineClientService,
   type CatalogEngineItem,
@@ -52,6 +53,11 @@ export class CatalogSyncService {
   private readonly engineClient: CatalogEngineClientService;
   private readonly settingsService: SettingsService;
   private isSyncing = false;
+
+  /** The crawl waits while the nightly feed sync runs (both use the engine). */
+  get syncing(): boolean {
+    return this.isSyncing;
+  }
 
   constructor(
     @Inject(PrismaService) prisma: PrismaService,
@@ -156,19 +162,18 @@ export class CatalogSyncService {
       await sleep(KEYWORD_PAUSE_MS);
     }
 
-    // Deactivate (never delete) anything not seen in this pass. Skip this
-    // when the run found nothing at all — an all-empty result almost always
-    // means the engine hiccupped, not that the catalog is actually empty,
-    // and we don't want to wipe the shelf over a transient failure.
+    // Cards are never deactivated any more: the shop searches the whole
+    // catalog (crawl + live searches + links). Anything that dropped out of
+    // the «Популярное» feed just loses its place there.
     let deactivated = 0;
     if (seenSpuIds.size > 0) {
       const result = await this.prisma.catalogProduct.updateMany({
-        where: { isActive: true, spuId: { notIn: [...seenSpuIds] } },
-        data: { isActive: false },
+        where: { popularityOrder: { not: null }, spuId: { notIn: [...seenSpuIds] } },
+        data: { popularityOrder: null },
       });
       deactivated = result.count;
     } else {
-      this.logger.warn('Catalog sync fetched 0 items — skipping deactivation pass.');
+      this.logger.warn('Catalog sync fetched 0 items — skipping the «Популярное» cleanup.');
     }
 
     const syncResult: CatalogSyncResultDto = {
@@ -254,6 +259,7 @@ export class CatalogSyncService {
     const data = {
       title: item.title,
       article: item.article ?? null,
+      brand: detectBrand(item.title),
       imageUrl: item.image,
       priceCny,
       priceUsd,
@@ -261,7 +267,9 @@ export class CatalogSyncService {
       soldRank,
       isActive: true,
       lastSyncedAt: new Date(),
-      ...(options.popularityOrder !== undefined ? { popularityOrder: options.popularityOrder } : {}),
+      ...(options.popularityOrder !== undefined
+        ? { popularityOrder: options.popularityOrder }
+        : {}),
       ...(keywords !== undefined ? { keywords } : {}),
     };
 
@@ -272,6 +280,47 @@ export class CatalogSyncService {
     });
 
     return spuId;
+  }
+
+  /** One engine item into the catalog (crawl). Null when skipped. */
+  saveItem(
+    item: CatalogEngineItem,
+    settings: BusinessSettings,
+    keyword?: string,
+  ): Promise<string | null> {
+    return this.upsertItem(item, settings, keyword ? { keyword } : {});
+  }
+
+  /**
+   * A product someone opened by link / from the shop: keep it in the
+   * catalog so the next person finds it by search. Price = cheapest
+   * available size (same «от» the shop shows).
+   */
+  async rememberResolved(product: DewuResolvedProduct): Promise<void> {
+    const prices = product.skus
+      .filter((s) => s.isAvailable && s.priceYuan !== null && s.priceYuan !== undefined)
+      .map((s) => Number(s.priceYuan));
+    const min = prices.length ? Math.min(...prices) : null;
+    if (
+      !product.dwSpuId ||
+      !/^\d+$/.test(product.dwSpuId) ||
+      !min ||
+      !product.title ||
+      !product.mainImage
+    )
+      return;
+    const settings = await this.settingsService.getCurrentSettings();
+    // Size prices already include the +¥2 the formula adds — store the bare GLOBAL price.
+    await this.upsertItem(
+      {
+        spuId: product.dwSpuId,
+        title: product.title,
+        image: product.mainImage,
+        priceCny: Math.max(1, min - 2),
+      },
+      settings,
+      {},
+    );
   }
 
   /** null when the engine couldn't price the item (observed: priceCny: null for some rows). */

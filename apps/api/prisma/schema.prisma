@@ -559,12 +559,34 @@ model CatalogProduct {
   keywords        String[] @default([])
   /// На будущее — категории каталога (пока не приходят с движка).
   category        String?  @db.VarChar(64)
+  /// Known brand detected from the title (data/catalog-brands.ts), null = unknown.
+  /// The DB also has a generated `search_text` column (title+article+brand,
+  /// trigram-indexed) used only by raw SQL in CatalogService.
+  brand           String?  @db.VarChar(64)
   isActive        Boolean  @default(true) @map("is_active")
   lastSyncedAt    DateTime @map("last_synced_at") @db.Timestamptz(6)
 
   @@index([isActive, popularityOrder], map: "catalog_products_active_order_idx")
   @@index([soldRank], map: "catalog_products_sold_rank_idx")
   @@map("catalog_products")
+}
+
+model CatalogQueryCache {
+  query     String   @id @db.VarChar(200)
+  parsed    Json
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@map("catalog_query_cache")
+}
+
+model CatalogCrawlState {
+  id              Int       @id @default(1)
+  position        Int       @default(0)
+  cycleStartedAt  DateTime? @map("cycle_started_at") @db.Timestamptz(6)
+  cycleFinishedAt DateTime? @map("cycle_finished_at") @db.Timestamptz(6)
+  updatedAt       DateTime  @default(now()) @map("updated_at") @db.Timestamptz(6)
+
+  @@map("catalog_crawl_state")
 }
 
 /// RAKETA consolidations the server has handled (auto "Собрать", price

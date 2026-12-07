@@ -3,6 +3,7 @@ import { Inject, Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import type { User } from '@prisma/client';
 
+import { CatalogSyncService } from '../catalog/services/catalog-sync.service';
 import { ResolveProductDto } from './dto/resolve-product.dto';
 import { DEMO_PRODUCT_FIXTURE } from './fixtures/demo-product.fixture';
 import { DewuApiClientService } from './services/dewu-api-client.service';
@@ -30,14 +31,14 @@ export class ProductsService {
     @Inject(ProductCacheService) cacheService: ProductCacheService,
     @Inject(ProductRateLimitService) rateLimitService: ProductRateLimitService,
     @Inject(ConfigService) configService: ConfigService,
+    @Inject(CatalogSyncService) private readonly catalogSync: CatalogSyncService,
   ) {
     this.dewuLinkResolverService = dewuLinkResolverService;
     this.dewuApiClientService = dewuApiClientService;
     this.dewuProductMapperService = dewuProductMapperService;
     this.cacheService = cacheService;
     this.rateLimitService = rateLimitService;
-    this.demoTelegramIds =
-      configService.get<string[]>('demo.productTelegramIds') ?? [];
+    this.demoTelegramIds = configService.get<string[]>('demo.productTelegramIds') ?? [];
   }
 
   async resolveProduct(dto: ResolveProductDto, user: User): Promise<DewuResolvedProduct> {
@@ -67,6 +68,7 @@ export class ProductsService {
 
     const rawProduct = await this.dewuApiClientService.queryProductDetail(cacheKey);
     const product = this.dewuProductMapperService.mapProduct(rawProduct, resolvedLink);
+    this.remember(product);
 
     // Persist cache + record the API hit for rate-limiting purposes.
     await Promise.all([
@@ -113,6 +115,7 @@ export class ProductsService {
       resolvedUrl: syntheticLink,
       dwSpuId: spuId,
     });
+    this.remember(product);
 
     await this.cacheService.set(spuId, product);
 
@@ -135,9 +138,21 @@ export class ProductsService {
 
     const rawProduct = await this.dewuApiClientService.queryProductDetail(cacheKey);
     const product = this.dewuProductMapperService.mapProduct(rawProduct, resolvedLink);
+    this.remember(product);
 
     await this.cacheService.set(cacheKey, product);
 
     return product;
+  }
+
+  /** Opened products go into the shop catalog so the next client finds them by search. */
+  private remember(product: DewuResolvedProduct): void {
+    void this.catalogSync
+      .rememberResolved(product)
+      .catch((error) =>
+        this.logger.debug(
+          `Catalog remember failed: ${error instanceof Error ? error.message : error}`,
+        ),
+      );
   }
 }

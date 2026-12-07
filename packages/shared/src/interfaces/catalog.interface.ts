@@ -11,6 +11,8 @@ export interface CatalogProductDto {
   soldText: string | null;
   /** Распарсенное число продаж (напр. 640000) — для человекочитаемой метки на фронте. */
   soldRank: number;
+  /** Photo search only: how close the card is to the user's photo. */
+  match?: 'same' | 'similar';
 }
 
 export interface CatalogListResponse {
@@ -19,6 +21,19 @@ export interface CatalogListResponse {
   limit: number;
   total: number;
   hasMore: boolean;
+  /** Search only: Poizon is being searched in the background — ask again in a few seconds. */
+  searching?: boolean;
+  /** Search only: how the query was understood, e.g. «Nike · кроссовки · белые». */
+  understood?: string | null;
+}
+
+/** POST /catalog/photo-search — what's on the photo and the closest cards. */
+export interface CatalogPhotoSearchResponse {
+  /** «Nike Dunk Low Panda» — null when the photo shows no product. */
+  understood: string | null;
+  items: CatalogProductDto[];
+  /** Searches left today (photo search is limited per user). */
+  left: number;
 }
 
 /**
