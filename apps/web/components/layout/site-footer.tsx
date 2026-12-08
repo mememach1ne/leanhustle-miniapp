@@ -165,6 +165,17 @@ export function SiteFooter({ bottomExtra }: { bottomExtra?: React.ReactNode }) {
             />
             © 2026 Lean Hustle
           </div>
+          <div
+            className="flex flex-wrap gap-x-5 gap-y-1 text-[0.7rem] text-white/45"
+            style={{ ...MONO, letterSpacing: '0.06em' }}
+          >
+            <a href="/terms" className="transition hover:text-white">
+              Пользовательское соглашение
+            </a>
+            <a href="/privacy" className="transition hover:text-white">
+              Политика конфиденциальности
+            </a>
+          </div>
           {bottomExtra}
         </div>
       </div>

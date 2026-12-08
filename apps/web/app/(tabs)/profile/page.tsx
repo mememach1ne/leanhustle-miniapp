@@ -7,7 +7,13 @@ import { useEffect, useState } from 'react';
 import { AuthDebugBlock } from '../../../components/debug/auth-debug-block';
 import { LoyaltyCard } from '../../../components/profile/loyalty-card';
 import { EmptyState } from '../../../components/ui/empty-state';
-import { ChatIcon, HelpIcon, LockIcon, MapPinIcon, ReceiptIcon } from '../../../components/ui/icons';
+import {
+  ChatIcon,
+  HelpIcon,
+  LockIcon,
+  MapPinIcon,
+  ReceiptIcon,
+} from '../../../components/ui/icons';
 import { LoadingBlock } from '../../../components/ui/loading-block';
 import { type Marketplace, MarketplaceLogo } from '../../../components/ui/marketplace-logo';
 import { PageSection } from '../../../components/ui/page-section';
@@ -31,9 +37,7 @@ export default function ProfilePage() {
   const user = useAuthStore((state) => state.user);
   const error = useAuthStore((state) => state.error);
 
-  const [orderStats, setOrderStats] = useState<{ count: number; sumUsd: number } | null>(
-    null,
-  );
+  const [orderStats, setOrderStats] = useState<{ count: number; sumUsd: number } | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -73,8 +77,7 @@ export default function ProfilePage() {
           icon={<LockIcon />}
           title="Нужен вход через Telegram"
           description={
-            error ??
-            'Войдите через Telegram, чтобы получить доступ к профилю и заказам.'
+            error ?? 'Войдите через Telegram, чтобы получить доступ к профилю и заказам.'
           }
         />
       </PageSection>
@@ -130,10 +133,27 @@ export default function ProfilePage() {
 
       {/* Quick actions — round icon buttons. */}
       <div className="lg-surface grid grid-cols-4 gap-1 rounded-[22px] px-1.5 py-3">
-        <ActionButton href="/profile/orders" label="Заказы" icon={<ReceiptIcon className="h-[21px] w-[21px]" />} />
-        <ActionButton href="/profile/delivery" label="Адреса" icon={<MapPinIcon className="h-[21px] w-[21px]" />} />
-        <ActionButton href={SUPPORT_TELEGRAM_URL} external label="Поддержка" icon={<ChatIcon className="h-[21px] w-[21px]" />} />
-        <ActionButton href="/profile/faq" label="FAQ" icon={<HelpIcon className="h-[21px] w-[21px]" />} />
+        <ActionButton
+          href="/profile/orders"
+          label="Заказы"
+          icon={<ReceiptIcon className="h-[21px] w-[21px]" />}
+        />
+        <ActionButton
+          href="/profile/delivery"
+          label="Адреса"
+          icon={<MapPinIcon className="h-[21px] w-[21px]" />}
+        />
+        <ActionButton
+          href={SUPPORT_TELEGRAM_URL}
+          external
+          label="Поддержка"
+          icon={<ChatIcon className="h-[21px] w-[21px]" />}
+        />
+        <ActionButton
+          href="/profile/faq"
+          label="FAQ"
+          icon={<HelpIcon className="h-[21px] w-[21px]" />}
+        />
       </div>
 
       <div>
@@ -172,6 +192,14 @@ export default function ProfilePage() {
       {/* Logout — mobile browser only (desktop uses the sidebar). */}
       <div className="lg:hidden">
         <LogoutButton />
+        <p className="mt-5 flex flex-wrap justify-center gap-x-4 gap-y-1 text-[11px] text-white/40">
+          <Link href="/terms" className="hover:text-white/70">
+            Пользовательское соглашение
+          </Link>
+          <Link href="/privacy" className="hover:text-white/70">
+            Политика конфиденциальности
+          </Link>
+        </p>
       </div>
     </PageSection>
   );

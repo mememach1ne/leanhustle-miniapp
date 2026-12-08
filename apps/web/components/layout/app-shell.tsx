@@ -22,6 +22,16 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const activeTab = tabs.find((tab) => pathname?.startsWith(tab.href)) ?? tabs[0];
   const { lite, ready, toggle: toggleLite } = useLiteMode();
 
+  // Legal pages open for everyone (links from the bot, BotFather, login screen).
+  const isPublicPage = pathname === '/terms' || pathname === '/privacy';
+  if (status === 'needs-login' && isPublicPage) {
+    return (
+      <div className="mx-auto min-h-screen w-full max-w-3xl px-4 pb-10 pt-[max(1.5rem,env(safe-area-inset-top))] lg:px-8 lg:pt-12">
+        {children}
+      </div>
+    );
+  }
+
   // Browser visitor without a session — show the Telegram login gate instead
   // of the app chrome.
   if (status === 'needs-login') {
@@ -55,7 +65,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         <div className="hidden lg:mx-auto lg:block lg:w-full lg:max-w-6xl">
           <Garland className="-mt-4 mb-2" />
         </div>
-        <div className="mb-6 hidden lg:mx-auto lg:block lg:w-full lg:max-w-6xl">
+        <div
+          className={`mb-6 hidden lg:mx-auto lg:w-full lg:max-w-6xl ${isPublicPage ? '' : 'lg:block'}`}
+        >
           <h1 className="text-2xl font-bold text-white">{activeTab.label}</h1>
         </div>
 

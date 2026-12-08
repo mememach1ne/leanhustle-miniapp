@@ -151,6 +151,8 @@ export const POIZON_ANDROID_URL = 'https://china.leanhustle.net/poizon.apk';
 export const NEWS_CHANNEL_USERNAME = '@lh_poizon';
 export const NEWS_CHANNEL_URL = 'https://t.me/lh_poizon';
 const MINI_APP_URL = process.env.TELEGRAM_MINI_APP_URL || 'https://china.leanhustle.net';
+/** Пользовательское соглашение and Политика конфиденциальности live on the site. */
+const LEGAL_BASE_URL = MINI_APP_URL.replace(/\/$/, '');
 export const MANAGER_TELEGRAM_URL = 'https://t.me/lh_poizonmanager';
 
 // Social proof channels surfaced behind the "Отзывы" welcome button.
@@ -247,6 +249,10 @@ export class OrderAdminService {
             style: 'danger',
             icon_custom_emoji_id: '5465300082628763143',
           } as Button,
+        ],
+        [
+          { text: 'Соглашение', url: `${LEGAL_BASE_URL}/terms` } as Button,
+          { text: 'Конфиденциальность', url: `${LEGAL_BASE_URL}/privacy` } as Button,
         ],
       ],
     };
