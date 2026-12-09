@@ -29,3 +29,4 @@ export * from './interfaces/partners.interface';
 export * from './utils/delivery-method';
 export * from './interfaces/promo.interface';
 export * from './constants/seasons';
+export * from './utils/sku-price';

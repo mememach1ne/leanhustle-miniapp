@@ -59,7 +59,9 @@ export interface ManualPricingResult {
 export interface ManagerHelpRequest {
   dewuLink: string;
   size?: string;
-  deliveryCategory: DeliveryCategory;
+  /** Known when the client asks about a size of a resolved product. */
+  productTitle?: string;
+  deliveryCategory?: DeliveryCategory;
   comment?: string;
 }
 

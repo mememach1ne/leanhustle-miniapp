@@ -7,6 +7,8 @@ import { productResolveError } from '../product-resolve-error';
 interface DewuApiRawSku {
   dwSkuId: number | string;
   minBidPrice?: number;
+  /** SkuPriceStatus; absent on an engine older than 2026-12-09. */
+  priceStatus?: string;
   saleAttr?: Array<{
     enName?: string;
     enValue?: string;
@@ -32,6 +34,9 @@ export interface DewuApiRawProductResponse {
     distCategoryl3Name?: string;
     sizeChart?: string;
     skuList?: DewuApiRawSku[];
+    /** Cheapest / dearest size in fen, without our +¥2 (public-page source only). */
+    minPriceFen?: number;
+    maxPriceFen?: number;
   };
 }
 

@@ -1,4 +1,5 @@
 import type { DewuResolvedProduct } from '@lean-poizon/shared';
+import { skuPriceStatus } from '@lean-poizon/shared';
 import { HttpException, Inject, Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { type ChatCalc, Prisma, type User } from '@prisma/client';
@@ -34,8 +35,10 @@ interface CalcLine {
   c1?: string | null;
   c2?: string | null;
   c3?: string | null;
-  /** Available sizes: dwSkuId, size label, price ¥. */
-  skus?: Array<{ id: string; s: string; y: number }>;
+  /** Priced sizes: dwSkuId, size label, price ¥, u = stock isn't confirmed. */
+  skus?: Array<{ id: string; s: string; y: number; u?: 1 }>;
+  /** Some sizes have no price here — the client can type it in the mini app. */
+  more?: boolean;
   /** Chosen dwSkuId (null = not chosen yet). */
   sku: string | null;
   qty: number;
@@ -328,8 +331,11 @@ export class ChatCalcService {
   private fromProduct(product: DewuResolvedProduct): Partial<CalcLine> {
     const skus = product.skus
       .filter((s) => s.isAvailable && s.priceYuan !== null)
-      .map((s) => ({ id: s.dwSkuId, s: [s.size, s.version].filter(Boolean).join(' ').slice(0, 14), y: s.priceYuan as number }));
-    if (skus.length === 0) return { st: 'err', err: 'нет в наличии', title: product.title };
+      .map((s) => ({ id: s.dwSkuId, s: [s.size, s.version].filter(Boolean).join(' ').slice(0, 14), y: s.priceYuan as number, ...(skuPriceStatus(s) === 'stock_unconfirmed' ? { u: 1 as const } : {}) }));
+    const more = product.skus.some((s) => skuPriceStatus(s) === 'price_unknown');
+    if (skus.length === 0) {
+      return { st: 'err', err: more ? 'укажите цену в карточке' : 'нет в наличии', title: product.title, spu: product.dwSpuId, more };
+    }
     return {
       st: 'ok',
       spu: product.dwSpuId,
@@ -339,8 +345,9 @@ export class ChatCalcService {
       c2: product.categoryL2 ?? null,
       c3: product.categoryL3 ?? null,
       skus,
-      // One size only (a cap, a bag) — nothing to choose.
-      sku: skus.length === 1 ? skus[0].id : null,
+      more,
+      // One size only (a cap, a bag) — nothing to choose. One PRICED size of many is still a choice.
+      sku: product.skus.length === 1 ? skus[0].id : null,
     };
   }
 
@@ -422,7 +429,7 @@ export class ChatCalcService {
       }
       if (l.st === 'err') {
         failed++;
-        return [i, l.title ?? 'Ссылка Poizon', '', l.qty, l.err ?? 'ошибка', 2] as const;
+        return [i, l.title ?? 'Ссылка Poizon', '', l.qty, l.err ?? 'ошибка', 2, l.spu] as const;
       }
       const sku = l.skus?.find((s) => s.id === l.sku);
       if (!sku) {
@@ -452,7 +459,7 @@ export class ChatCalcService {
           ? `Выберите размер: ${missing} ${missing === 1 ? 'позиция' : missing < 5 ? 'позиции' : 'позиций'}`
           : failed
             ? `Не удалось посчитать: ${failed}`
-            : 'Всё готово — можно оформлять');
+            : this.readyNote(lines));
     if (goods > 0) state.T = { g: usd(goods), d: rub(delivery), c: p.city, ...(duty > 0 ? { u: rub(duty) } : {}) };
 
     if (calc.mode === 'address') {
@@ -470,13 +477,14 @@ export class ChatCalcService {
         k: expanded.skus.findIndex((s) => s.id === expanded.sku),
         s: expanded.skus.map((s) => [s.s, usdShort(this.price(expanded, s.y, p, s.s).usd)]),
         p: expanded.spu,
+        ...(expanded.more ? { m: 1 } : {}),
       };
     }
     // Page lines; titles shrink until everything fits into chat_data.
     for (const max of [34, 26, 18, 12]) {
       state.L = view
         .slice(page * PAGE, page * PAGE + PAGE)
-        .map((v) => [v[0], String(v[1]).slice(0, max), v[2], v[3], v[4], v[5]]);
+        .map((v) => [v[0], String(v[1]).slice(0, max), v[2], v[3], v[4], v[5], ...(v[6] ? [v[6]] : [])]);
       if (Buffer.byteLength(JSON.stringify(state)) <= MAX_DATA) return state;
     }
     if (state.X) (state.X as { s: Array<[string, string]> }).s = (state.X as { s: Array<[string, string]> }).s.slice(0, 24);
@@ -609,7 +617,7 @@ export class ChatCalcService {
           ? 'Нажмите на позицию и выберите размер'
           : failed
             ? `Не удалось посчитать: ${failed}`
-            : 'Всё готово — можно оформлять');
+            : this.readyNote(lines));
 
     const text = [`<b>Расчёт</b> · ${lines.length} поз.`, '', ...rows];
     if (goods > 0) {
@@ -641,8 +649,9 @@ export class ChatCalcService {
         for (let k = 0; k < sizes.length; k += 3) keyboard.push(sizes.slice(k, k + 3));
         keyboard.push([act('−', `q${i}-`), act(`${open.qty} шт.`, '-'), act('+', `q${i}+`)]);
         keyboard.push([act('+ ещё размер', `a${i}`), act('Удалить', `x${i}`)]);
-        keyboard.push([...(open.spu ? [app('Товар ↗', `p_${open.spu}`)] : []), act('‹ К списку', `e${i}`)]);
+        keyboard.push([...(open.spu ? [app(open.more ? 'Другой размер ↗' : 'Товар ↗', `p_${open.spu}`)] : []), act('‹ К списку', `e${i}`)]);
       } else {
+        if (open.spu) keyboard.push([app(open.more ? 'Указать цену ↗' : 'Товар ↗', `p_${open.spu}`)]);
         keyboard.push([act('Удалить', `x${i}`), act('‹ К списку', `e${i}`)]);
       }
       return { text: text.join('\n'), keyboard };
@@ -745,6 +754,8 @@ export class ChatCalcService {
           categoryGroup: r.categoryGroup,
           deliveryCategory: r.deliveryCategory,
           estimatedWeightKg: new Prisma.Decimal(r.estimatedWeightKg),
+          priceNote: l.skus?.find((s) => s.id === l.sku)?.u ? 'stock_unconfirmed' : null,
+          priceRange: null,
         });
       }
       const { order } = await this.orders.checkout(user, { deliveryAddressId: address.id }, items);
@@ -764,6 +775,11 @@ export class ChatCalcService {
   private async close(calc: ChatCalc): Promise<void> {
     await this.prisma.chatCalc.update({ where: { id: calc.id }, data: { status: 'closed', expanded: null } });
     await this.render(calc.id);
+  }
+
+  private readyNote(lines: CalcLine[]): string {
+    const unconfirmed = lines.some((l) => l.skus?.find((s) => s.id === l.sku)?.u);
+    return unconfirmed ? 'Всё готово. Наличие проверим перед выкупом' : 'Всё готово — можно оформлять';
   }
 
   private asProduct(l: CalcLine): DewuResolvedProduct {

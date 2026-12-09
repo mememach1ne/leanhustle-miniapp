@@ -12,8 +12,14 @@ export class ManagerHelpRequestDto {
   @MaxLength(100)
   size?: string;
 
+  @IsOptional()
+  @IsString()
+  @MaxLength(500)
+  productTitle?: string;
+
+  @IsOptional()
   @IsEnum(DeliveryCategory)
-  deliveryCategory!: DeliveryCategory;
+  deliveryCategory?: DeliveryCategory;
 
   @IsOptional()
   @IsString()

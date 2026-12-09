@@ -25,7 +25,7 @@ interface CalculatorState {
   setPricingLoading: (isLoading: boolean) => void;
   setResolvedProduct: (product: DewuResolvedProduct) => void;
   selectSku: (sku: DewuProductSku) => void;
-  setPricing: (pricing: PricingCalculationResult) => void;
+  setPricing: (pricing: PricingCalculationResult | undefined) => void;
   setError: (error: string) => void;
   setPricingError: (error: string) => void;
   activateManualMode: () => void;
@@ -75,6 +75,7 @@ export const useCalculatorStore = create<CalculatorState>((set) => ({
     set({
       selectedSku,
       pricing: undefined,
+      isLoadingPricing: false,
       pricingError: undefined,
     }),
   setPricing: (pricing) =>

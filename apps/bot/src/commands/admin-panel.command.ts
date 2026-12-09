@@ -456,10 +456,13 @@ export const registerAdminPanelCommands = (bot: Telegraf<BotContext>) => {
           return;
         }
         await ctx.answerCbQuery(`Размер: ${sku.size}`);
+        if (sku.priceYuan == null) {
+          await ctx.editMessageText(`Размер выбран: ${sku.size}. Цены нет, введите её.`);
+          await ctx.reply(orderAdminService.buildManualItemPricePrompt());
+          return;
+        }
         await ctx.editMessageText(
-          `Размер выбран: ${sku.size}. Цена подставлена: ${
-            sku.priceYuan != null ? sku.priceYuan : sku.minBidPrice / 100
-          } ¥.`,
+          `Размер выбран: ${sku.size}. Цена подставлена: ${sku.priceYuan} ¥.`,
         );
         await ctx.reply(orderAdminService.buildManualItemCategoryPrompt(), {
           reply_markup: orderAdminService.buildManualCategoryGroupsKeyboard(),

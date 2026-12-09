@@ -2,6 +2,7 @@ import type { DeliveryCarrier, StaffOrderDetailsDto, UserProfile } from '@lean-p
 import {
   carrierTracking,
   encodeManagerOrderCallback,
+  itemPriceNoteText,
   MANAGER_ORDER_ACTIONS,
   OrderStatus,
 } from '@lean-poizon/shared';
@@ -413,6 +414,7 @@ export class OrderNotificationsService {
           `Размер: ${item.size}${item.version ? `, ${item.version}` : ''}`,
           `Количество: ${item.quantity}`,
           `Цена: ${item.priceYuan.toFixed(2)} CNY / $${item.totalUsd.toFixed(2)}`,
+          ...(itemPriceNoteText(item) ? [`Внимание: ${itemPriceNoteText(item)}`] : []),
           `Доставка: ${item.deliveryRub} ₽`,
           `Пошлина: ${item.dutyRub} ₽`,
           item.dewuLink,

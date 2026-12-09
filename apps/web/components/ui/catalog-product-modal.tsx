@@ -1,6 +1,7 @@
 'use client';
 
 import type { DewuProductSku, DewuResolvedProduct, PricingCalculationResult } from '@lean-poizon/shared';
+import { skuPriceStatus } from '@lean-poizon/shared';
 import { useEffect, useState } from 'react';
 
 import { cartApi, pricingApi, productsApi } from '../../lib/api-client';
@@ -12,6 +13,7 @@ import { DutyRow } from './duty-row';
 import { FeedbackMessage } from './feedback-message';
 import { InfoRow } from './info-row';
 import { LoadingBlock } from './loading-block';
+import { orderableCount, PriceEntry, skuPriceLabel } from './price-entry';
 import { SizeChartModal } from './size-chart-modal';
 
 const formatYuan = (value: number | null) =>
@@ -70,10 +72,11 @@ export function CatalogProductModal({ spuId, onClose }: { spuId: string; onClose
 
   // Auto-price whenever the selected SKU changes.
   useEffect(() => {
+    setIsLoadingPricing(false);
+    setPricingError(null);
     if (!product || !selectedSku?.isAvailable) return;
     let cancelled = false;
     setIsLoadingPricing(true);
-    setPricingError(null);
 
     pricingApi
       .calculate({ product, dwSkuId: selectedSku.dwSkuId })
@@ -128,6 +131,7 @@ export function CatalogProductModal({ spuId, onClose }: { spuId: string; onClose
         deliveryCategory: pricing.deliveryCategory,
         estimatedWeightKg: pricing.estimatedWeightKg,
         quantity,
+        clientPrice: !selectedSku.isAvailable,
       });
 
       setCart(response);
@@ -186,7 +190,7 @@ export function CatalogProductModal({ spuId, onClose }: { spuId: string; onClose
                 {product.title}
               </h4>
               <p className="mx-0.5 mt-1 text-[13px] font-semibold text-[var(--muted)]">
-                {product.brand ?? 'Poizon'} · в наличии {product.availableSkus.length} из{' '}
+                {product.brand ?? 'Poizon'} · в наличии {orderableCount(product)} из{' '}
                 {product.skus.length}
               </p>
 
@@ -206,19 +210,23 @@ export function CatalogProductModal({ spuId, onClose }: { spuId: string; onClose
               <div className="mt-2.5 grid grid-cols-3 gap-2">
                 {product.skus.map((sku) => {
                   const isSelected = selectedSku?.dwSkuId === sku.dwSkuId;
+                  const orderable = skuPriceStatus(sku) !== 'no_offers';
                   return (
                     <button
                       key={sku.dwSkuId}
                       type="button"
-                      disabled={!sku.isAvailable}
+                      disabled={!orderable}
                       onClick={() => {
+                        if (isSelected) return;
                         setSelectedSku(sku);
+                        // The total on screen is the previous size's.
+                        setPricing(null);
                         setAddedSkuId(null);
                         hapticImpact('light');
                       }}
                       className={[
                         'rounded-[14px] px-2 py-2 text-center transition active:scale-95',
-                        sku.isAvailable
+                        orderable
                           ? isSelected
                             ? 'bg-white text-[#111]'
                             : 'bg-[var(--surface-2)] text-white'
@@ -227,12 +235,25 @@ export function CatalogProductModal({ spuId, onClose }: { spuId: string; onClose
                     >
                       <div className="truncate text-sm font-extrabold">{sku.size}</div>
                       <div className="mt-0.5 truncate text-[11px] font-semibold opacity-60">
-                        {sku.isAvailable ? formatYuan(sku.priceYuan) : 'Нет в наличии'}
+                        {skuPriceLabel(sku, formatYuan(sku.priceYuan))}
                       </div>
                     </button>
                   );
                 })}
               </div>
+
+              {selectedSku && !selectedSku.isAvailable ? (
+                <PriceEntry
+                  key={selectedSku.dwSkuId}
+                  product={product}
+                  sku={selectedSku}
+                  poizonUrl={`https://fast.dewu.com/page/productDetail?spuId=${product.dwSpuId}`}
+                  onPricing={(result) => {
+                    setPricing(result);
+                    setAddedSkuId(null);
+                  }}
+                />
+              ) : null}
 
               {selectedSku ? (
                 <div className="mt-4 space-y-3">
@@ -245,6 +266,11 @@ export function CatalogProductModal({ spuId, onClose }: { spuId: string; onClose
                   {pricing ? (
                     <>
                       <InfoRow label="Итог товара" value={`$${pricing.totalUsd.toFixed(2)}`} accent />
+                      {skuPriceStatus(selectedSku) === 'stock_unconfirmed' ? (
+                        <p className="px-0.5 text-xs text-[var(--muted)]">
+                          Наличие проверим перед выкупом
+                        </p>
+                      ) : null}
                       {pricing.weightPending ? (
                         <div className="rounded-2xl border border-amber-300/20 bg-amber-400/10 px-4 py-3 text-xs leading-5 text-amber-100">
                           Вес для этой категории уточнит менеджер после получения товара. Можно

@@ -1,6 +1,7 @@
 'use client';
 
 import type { DeliveryCategory, ProductResolveErrorCode } from '@lean-poizon/shared';
+import { skuPriceStatus } from '@lean-poizon/shared';
 import axios from 'axios';
 import { useSearchParams } from 'next/navigation';
 import { Suspense, useEffect, useRef, useState } from 'react';
@@ -12,6 +13,7 @@ import { LinkIcon } from '../../../components/ui/icons';
 import { InfoRow } from '../../../components/ui/info-row';
 import { LoadingBlock } from '../../../components/ui/loading-block';
 import { PageSection } from '../../../components/ui/page-section';
+import { orderableCount, PriceEntry, skuPriceLabel } from '../../../components/ui/price-entry';
 import { ProductMiniCard } from '../../../components/ui/product-mini-card';
 import { SectionCard } from '../../../components/ui/section-card';
 import { SizeChartModal } from '../../../components/ui/size-chart-modal';
@@ -256,6 +258,8 @@ function CalculatorPageContent() {
 
   // --- Auto pricing for API mode ---
   useEffect(() => {
+    // A late answer for the previous size must not price the current one.
+    let cancelled = false;
     const calculatePricing = async () => {
       if (!product || !selectedSku?.isAvailable) {
         return;
@@ -271,8 +275,9 @@ function CalculatorPageContent() {
           dwSkuId: selectedSku.dwSkuId,
         });
 
-        setPricing(result);
+        if (!cancelled) setPricing(result);
       } catch (requestError) {
+        if (cancelled) return;
         setPricingError(
           extractAxiosMessage(requestError) ??
             'Не удалось выполнить расчёт. Попробуйте ещё раз позже.',
@@ -281,6 +286,9 @@ function CalculatorPageContent() {
     };
 
     void calculatePricing();
+    return () => {
+      cancelled = true;
+    };
   }, [product, selectedSku, setPricing, setPricingError, setPricingLoading]);
 
   useEffect(() => {
@@ -411,6 +419,7 @@ function CalculatorPageContent() {
         deliveryCategory: pricing.deliveryCategory,
         estimatedWeightKg: pricing.estimatedWeightKg,
         quantity: addQuantity,
+        clientPrice: !selectedSku.isAvailable,
       });
 
       setCart(response);
@@ -928,7 +937,7 @@ function CalculatorPageContent() {
                 <div>
                   <h3 className="text-lg font-semibold text-white">Варианты и цены</h3>
                   <p className="mt-2 text-sm text-[var(--muted)]">
-                    Доступно {product.availableSkus.length} из {product.skus.length}
+                    Доступно {orderableCount(product)} из {product.skus.length}
                   </p>
                 </div>
                 <div className="flex items-center gap-2">
@@ -957,33 +966,46 @@ function CalculatorPageContent() {
                     <button
                       key={sku.dwSkuId}
                       type="button"
-                      disabled={!sku.isAvailable}
                       onClick={() => {
                         selectSku(sku);
                         hapticImpact('light');
                       }}
                       className={[
                         'rounded-[20px] border px-4 py-3 text-left transition',
-                        sku.isAvailable
-                          ? isSelected
-                            ? 'border-[var(--accent)] bg-[var(--accent)] text-[var(--accent-ink)]'
-                            : 'border-white/10 bg-white/5 text-white'
-                          : 'cursor-not-allowed border-white/5 bg-white/[0.03] text-slate-500',
+                        isSelected && skuPriceStatus(sku) !== 'no_offers'
+                          ? 'border-[var(--accent)] bg-[var(--accent)] text-[var(--accent-ink)]'
+                          : skuPriceStatus(sku) !== 'no_offers'
+                            ? 'border-white/10 bg-white/5 text-white'
+                            : isSelected
+                              ? 'border-white/30 bg-white/[0.03] text-slate-400'
+                              : 'border-white/5 bg-white/[0.03] text-slate-500',
                       ].join(' ')}
                     >
                       <div className="text-sm font-semibold">{sku.size}</div>
                       <div className="mt-1 text-xs opacity-80">
-                        {sku.isAvailable ? formatYuan(sku.priceYuan) : 'Нет в наличии'}
+                        {skuPriceLabel(sku, formatYuan(sku.priceYuan))}
                       </div>
                     </button>
                   );
                 })}
               </div>
+
+              {selectedSku && !selectedSku.isAvailable ? (
+                <PriceEntry
+                  key={`${product.dwSpuId}-${selectedSku.dwSkuId}`}
+                  product={product}
+                  sku={selectedSku}
+                  onPricing={(result) => {
+                    setPricing(result ?? undefined);
+                    setAddedSkuId(null);
+                  }}
+                />
+              ) : null}
             </SectionCard>
           </div>
 
           <div className="mt-4 lg:mt-0 lg:sticky lg:top-6">
-            {selectedSku ? (
+            {selectedSku && !selectedSku.isAvailable && !pricing ? null : selectedSku ? (
               <>
                 <SectionCard>
                   <div className="flex items-start justify-between gap-3">
@@ -1014,10 +1036,11 @@ function CalculatorPageContent() {
                     <div className="mt-4 space-y-3">
                       <InfoRow
                         label={`Вариант: ${selectedSku.size}`}
-                        value={
-                          selectedSku.priceYuan ? `${selectedSku.priceYuan.toFixed(2)} CNY` : '—'
-                        }
+                        value={`${pricing.priceYuan.toFixed(2)} CNY`}
                       />
+                      {skuPriceStatus(selectedSku) === 'stock_unconfirmed' ? (
+                        <p className="text-xs text-[var(--muted)]">Наличие проверим перед выкупом</p>
+                      ) : null}
                       <div className="border-t border-white/5" />
                       <p className="text-xs text-[var(--muted)]">Выкуп товара (USD)</p>
                       <InfoRow
@@ -1102,8 +1125,12 @@ function CalculatorPageContent() {
               </>
             ) : (
               <EmptyState
-                title="Выберите размер"
-                description="Нажмите на доступный SKU, чтобы увидеть расчёт и добавить товар в корзину."
+                title={orderableCount(product) ? 'Выберите размер' : 'Нет в наличии'}
+                description={
+                  orderableCount(product)
+                    ? 'Нажмите на размер, чтобы увидеть расчёт.'
+                    : 'Видите размер на Poizon? Нажмите на него.'
+                }
               />
             )}
           </div>

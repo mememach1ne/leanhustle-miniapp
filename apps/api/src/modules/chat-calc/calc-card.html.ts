@@ -9,8 +9,8 @@
  * State:
  *   s   status: o = open, c = added to cart, d = order created, x = closed
  *   n   lines in total        pg / pc  page / pages (5 lines per page)
- *   L   lines of the page: [index, title, size | "", qty, price text, flag 0 ok · 1 counting · 2 error]
- *   X   expanded line {i, k: chosen size index | -1, s: [[size, price]], p: spuId} (+ its row in L)
+ *   L   lines of the page: [index, title, size | "", qty, price text, flag 0 ok · 1 counting · 2 error, spuId when a tap opens the product]
+ *   X   expanded line {i, k: chosen size index | -1, s: [[size, price]], p: spuId, m: 1 = some sizes have no price here} (+ its row in L)
  *   T   totals {g: goods, d: delivery, c: city, u: duty}
  *   m   note under the title        ok  1 = every line has a size
  *   on / oi  created order number / id
@@ -45,7 +45,7 @@ var IC='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width=
 function e(s){return String(s==null?"":s).replace(/[&<>"]/g,function(c){return"&#"+c.charCodeAt(0)+";"})}
 function q(d){var a=document.getElementById("a");a.className="b";W.request(d).catch(function(){}).then(function(){a.className=""})}
 function bt(cls,d,t){return'<button class="'+cls+'" data-q="'+d+'">'+t+'</button>'}
-function row(l,x){return'<div class="ln'+(x?" x":"")+'" data-q="e'+l[0]+'"><div class="nb">'+(l[0]+1)+'</div><div class="tl"><b>'+e(l[1])+'</b><span class="mu'+(l[5]==2||!l[2]&&!l[5]?" wn":"")+'">'+(l[5]==1?"считаю…":l[5]==2?e(l[4]):l[2]?"размер "+e(l[2])+(l[3]>1?" · ×"+l[3]:""):"выберите размер")+'</span></div><div class="pr">'+(l[5]?"":e(l[4]))+'</div>'+(l[5]==1?"":'<div class="dl" data-q="x'+l[0]+'">×</div>')+'</div>'}
+function row(l,x){return'<div class="ln'+(x?" x":"")+'" '+(l[6]?'data-o="p_'+l[6]:'data-q="e'+l[0])+'"><div class="nb">'+(l[0]+1)+'</div><div class="tl"><b>'+e(l[1])+'</b><span class="mu'+(l[5]==2||!l[2]&&!l[5]?" wn":"")+'">'+(l[5]==1?"считаю…":l[5]==2?e(l[4]):l[2]?"размер "+e(l[2])+(l[3]>1?" · ×"+l[3]:""):"выберите размер")+'</span></div><div class="pr">'+(l[5]?"":e(l[4]))+'</div>'+(l[5]==1?"":'<div class="dl" data-q="x'+l[0]+'">×</div>')+'</div>'}
 function r(){try{S=JSON.parse(W&&W.chatData||"{}")}catch(_){S={}}
 var s=S,n=s.n||0,X=s.X,o='<div class="hd"><div class="ic">'+IC+'</div><div><div class="br">LH POIZON · РАСЧЁТ</div><div class="tt">'+(s.s=="d"?"Заказ "+e(s.on)+" оформлен":s.s=="c"?"Добавлено в корзину":s.s=="x"?"Расчёт закрыт":n+" "+pl(n))+'</div>'+(s.m?'<div class="mu'+(s.ok?"":" wn")+'">'+e(s.m)+'</div>':"")+'</div></div>';
 if(s.s=="o"&&s.A){s.A.forEach(function(z,k){o+='<div class="ln'+(k==s.k?" x":"")+'" data-q="A'+k+'"><div class="rd'+(k==s.k?" on":"")+'"></div><div class="tl"><b>'+e(z[0])+'</b><span class="mu">'+e(z[1])+'</span></div></div>'});
@@ -53,7 +53,7 @@ var T=s.T;o+='<div class="ft">'+(T?'<div class="r"><span class="mu">Товары
 else if(s.s=="o"){var L=s.L||[];
 if(X){var l=L.filter(function(z){return z[0]==X.i})[0];if(l)o+=row(l,1);
 o+='<div class="pn"><div class="gr">';X.s.forEach(function(z,k){o+='<button class="'+(k==X.k?"on":"g")+'" data-q="s'+X.i+"."+k+'">'+e(z[0])+'<i>'+e(z[1])+'</i></button>'});
-o+='</div><div class="rw">'+bt("g sq","q"+X.i+"-","−")+'<b>'+(l?l[3]:1)+'</b>'+bt("g sq","q"+X.i+"+","+")+bt("g","a"+X.i,"+ размер")+(X.p?'<button class="g" data-o="p_'+X.p+'">Товар ↗</button>':"")+'</div><div class="rw">'+bt("g","e"+X.i,"← К списку")+'</div></div>'}
+o+='</div><div class="rw">'+bt("g sq","q"+X.i+"-","−")+'<b>'+(l?l[3]:1)+'</b>'+bt("g sq","q"+X.i+"+","+")+bt("g","a"+X.i,"+ размер")+(X.p?'<button class="g" data-o="p_'+X.p+'">'+(X.m?"Другой размер":"Товар")+' ↗</button>':"")+'</div><div class="rw">'+bt("g","e"+X.i,"← К списку")+'</div></div>'}
 else{L.forEach(function(l){o+=row(l,0)});
 if(s.pc>1)o+='<div class="rw">'+bt("g sq"+(s.pg?"":" dis"),"p"+(s.pg-1),"‹")+'<span class="mu" style="flex:1;text-align:center">'+(s.pg+1)+" / "+s.pc+'</span>'+bt("g sq"+(s.pg<s.pc-1?"":" dis"),"p"+(s.pg+1),"›")+'</div>'}
 var T=s.T;if(T)o+='<div class="ft"><div class="r"><span class="mu">Товары</span><span class="big">'+e(T.g)+'</span></div><div class="r"><span class="mu">Доставка · '+e(T.c)+'</span><span>≈ '+e(T.d)+'</span></div>'+(T.u?'<div class="r"><span class="mu">Пошлина</span><span>≈ '+e(T.u)+'</span></div>':"")+'<div class="rw">'+bt("g"+(s.ok?"":" dis"),"c","В корзину")+bt(s.ok?"":"dis","o","Оформить")+'</div></div>'}

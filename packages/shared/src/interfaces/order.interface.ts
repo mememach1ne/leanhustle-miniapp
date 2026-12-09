@@ -58,6 +58,10 @@ export interface OrderItemDto {
   deliveryCategory: DeliveryCategory;
   estimatedWeightKg: number;
   photoReport?: OrderItemPhotoReportDto | null;
+  /** client_price | stock_unconfirmed — for staff, see itemPriceNoteText(). */
+  priceNote?: string | null;
+  /** Other sizes' prices, only when the typed price looks off. */
+  priceRange?: string | null;
 }
 
 export interface OrderListItemDto {

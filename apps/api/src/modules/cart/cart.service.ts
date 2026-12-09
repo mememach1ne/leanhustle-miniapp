@@ -1,4 +1,11 @@
-import type { CartDeliveryEstimateResponse, CartResponse, DeliveryCategory } from '@lean-poizon/shared';
+import type {
+  CartDeliveryEstimateResponse,
+  CartResponse,
+  DeliveryCategory,
+  DewuResolvedProduct,
+  ItemPriceNote,
+} from '@lean-poizon/shared';
+import { formatPriceRange, isPriceOutlier, priceRangeOf, skuPriceStatus } from '@lean-poizon/shared';
 import {
   BadRequestException,
   Inject,
@@ -128,6 +135,7 @@ export class CartService {
   async addItem(userId: string, dto: AddCartItemDto): Promise<CartResponse> {
     const cart = await this.findOrCreateCart(userId);
     const quantity = dto.quantity ?? 1;
+    const note = await this.priceNoteFor(dto);
 
     const existingItem = await this.prisma.cartItem.findUnique({
       where: {
@@ -145,6 +153,16 @@ export class CartService {
           quantity: {
             increment: quantity,
           },
+          // A price typed again replaces the earlier one (the client fixed a typo).
+          ...(note.priceNote === 'client_price'
+            ? {
+                priceYuan: new Prisma.Decimal(dto.priceYuan),
+                totalUsd: new Prisma.Decimal(dto.totalUsd),
+                deliveryRub: new Prisma.Decimal(dto.deliveryRub),
+                dutyRub: new Prisma.Decimal(dto.dutyRub),
+                ...note,
+              }
+            : {}),
         },
       });
     } else {
@@ -169,11 +187,32 @@ export class CartService {
           deliveryCategory: dto.deliveryCategory,
           estimatedWeightKg: new Prisma.Decimal(dto.estimatedWeightKg),
           quantity,
+          ...note,
         },
       });
     }
 
     return this.getCurrentCart(userId);
+  }
+
+  /** What staff should check before buying this item — from the product as the client saw it. */
+  private async priceNoteFor(
+    dto: AddCartItemDto,
+  ): Promise<{ priceNote: ItemPriceNote | null; priceRange: string | null }> {
+    const row = await this.prisma.productCache.findUnique({ where: { dwSpuId: dto.dwSpuId } });
+    const product = row ? (row.payload as unknown as DewuResolvedProduct) : null;
+    const sku = product?.skus.find((s) => s.dwSkuId === dto.dwSkuId);
+
+    // «manual-…» = the calculator's manual mode, the price is always typed there.
+    if (dto.clientPrice || dto.dwSpuId.startsWith('manual') || (sku && !sku.isAvailable)) {
+      const range = product ? priceRangeOf(product) : null;
+      return {
+        priceNote: 'client_price',
+        priceRange: range && isPriceOutlier(dto.priceYuan, range) ? formatPriceRange(range) : null,
+      };
+    }
+    const unconfirmed = sku && skuPriceStatus(sku) === 'stock_unconfirmed';
+    return { priceNote: unconfirmed ? 'stock_unconfirmed' : null, priceRange: null };
   }
 
   async updateItemQuantity(

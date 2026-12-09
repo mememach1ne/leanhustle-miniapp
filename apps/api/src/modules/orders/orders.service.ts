@@ -59,6 +59,8 @@ export type CheckoutLine = Pick<
   | 'categoryGroup'
   | 'deliveryCategory'
   | 'estimatedWeightKg'
+  | 'priceNote'
+  | 'priceRange'
 >;
 import {
   mapOrderToDetailsDto,
@@ -321,6 +323,8 @@ export class OrdersService {
             categoryGroup: item.categoryGroup,
             deliveryCategory: item.deliveryCategory,
             estimatedWeightKg: item.estimatedWeightKg,
+            priceNote: item.priceNote,
+            priceRange: item.priceRange,
             photoReport: photoByCartItem.get(item.id)?.kind ?? null,
             photoReportComment:
               photoByCartItem.get(item.id)?.kind === 'individual'

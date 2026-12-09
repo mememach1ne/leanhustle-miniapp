@@ -20,6 +20,8 @@ export interface AddToCartRequest {
   deliveryCategory: DeliveryCategory;
   estimatedWeightKg: number;
   quantity?: number;
+  /** The client typed the price (the engine has none for this size). */
+  clientPrice?: boolean;
 }
 
 export interface UpdateCartItemQuantityRequest {

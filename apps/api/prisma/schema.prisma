@@ -145,6 +145,10 @@ model CartItem {
   categoryGroup     String   @map("category_group") @db.VarChar(32)
   deliveryCategory  String?  @map("delivery_category") @db.VarChar(32)
   estimatedWeightKg Decimal  @map("estimated_weight_kg") @db.Decimal(6, 2)
+  /// client_price | stock_unconfirmed — what staff checks before buying
+  priceNote  String? @map("price_note") @db.VarChar(24)
+  /// Prices of the other sizes, only when the typed price looks off
+  priceRange String? @map("price_range") @db.VarChar(32)
   createdAt         DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt         DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
 
@@ -339,6 +343,10 @@ model OrderItem {
   categoryGroup      String    @map("category_group") @db.VarChar(32)
   deliveryCategory   String?   @map("delivery_category") @db.VarChar(32)
   estimatedWeightKg  Decimal   @map("estimated_weight_kg") @db.Decimal(6, 2)
+  /// client_price | stock_unconfirmed — what staff checks before buying
+  priceNote  String? @map("price_note") @db.VarChar(24)
+  /// Prices of the other sizes, only when the typed price looks off
+  priceRange String? @map("price_range") @db.VarChar(32)
   // RAKETA forwarder: China-side tracking number entered by the manager and
   // the forwarder order created for this item.
   chinaTrackNumber   String?   @map("china_track_number") @db.VarChar(64)

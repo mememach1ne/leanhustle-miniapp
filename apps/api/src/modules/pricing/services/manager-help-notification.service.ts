@@ -30,7 +30,8 @@ export class ManagerHelpNotificationService {
   async sendHelpRequest(params: {
     dewuLink: string;
     size?: string;
-    deliveryCategory: string;
+    productTitle?: string;
+    deliveryCategory?: string;
     comment?: string;
     username?: string | null;
     firstName: string;
@@ -50,8 +51,9 @@ export class ManagerHelpNotificationService {
       ? `@${params.username}`
       : `${params.firstName}${params.lastName ? ` ${params.lastName}` : ''}`;
 
-    const categoryLabel =
-      DELIVERY_CATEGORY_LABELS[params.deliveryCategory] ?? params.deliveryCategory;
+    const categoryLabel = params.deliveryCategory
+      ? (DELIVERY_CATEGORY_LABELS[params.deliveryCategory] ?? params.deliveryCategory)
+      : null;
 
     const lines = [
       '📩 Запрос помощи с расчётом',
@@ -60,11 +62,14 @@ export class ManagerHelpNotificationService {
       `Telegram ID: ${params.telegramId}`,
       '',
       `Ссылка: ${params.dewuLink}`,
-      `Категория: ${categoryLabel}`,
+      ...(params.productTitle ? [`Товар: ${params.productTitle}`] : []),
+      ...(categoryLabel ? [`Категория: ${categoryLabel}`] : []),
       ...(params.size ? [`Размер: ${params.size}`] : []),
       ...(params.comment ? [`Комментарий: ${params.comment}`] : []),
       '',
-      'Клиент не смог получить данные товара через API. Пожалуйста, помогите с расчётом.',
+      params.productTitle
+        ? 'Клиент не знает цену этого размера. Посмотрите её на Poizon и напишите клиенту.'
+        : 'Клиент не смог получить данные товара через API. Пожалуйста, помогите с расчётом.',
     ];
 
     const text = lines.join('\n');

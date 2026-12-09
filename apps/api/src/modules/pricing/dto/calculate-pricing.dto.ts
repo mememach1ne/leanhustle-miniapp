@@ -31,6 +31,10 @@ class CalculatePricingSkuDto {
   @IsOptional()
   @IsNumber()
   priceYuan!: number | null;
+
+  @IsOptional()
+  @IsString()
+  priceStatus?: string;
 }
 
 class CalculatePricingProductDto {

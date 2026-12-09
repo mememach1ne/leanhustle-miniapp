@@ -8,6 +8,7 @@ import {
   ORDER_MARKETPLACE_TITLE,
   ORDER_MARKETPLACES,
   type OrderMarketplace,
+  skuPriceStatus,
 } from '@lean-poizon/shared';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -106,6 +107,14 @@ const clearDraft = () => {
   } catch {
     // storage unavailable
   }
+};
+
+/** «¥448», «¥448 · проверить наличие», «цена неизвестна», «нет в наличии». */
+const skuPriceText = (sku: DewuProductSku) => {
+  const status = skuPriceStatus(sku);
+  if (status === 'price_unknown') return 'цена неизвестна';
+  if (status === 'no_offers') return 'нет в наличии';
+  return `¥${sku.priceYuan}${status === 'stock_unconfirmed' ? ' · проверить наличие' : ''}`;
 };
 
 const skuLabel = (sku: DewuProductSku) => [sku.size, sku.version].filter(Boolean).join(' · ');
@@ -791,7 +800,13 @@ export default function AdminCreateOrderPage() {
                                 patch(item.key, {
                                   sku,
                                   price:
-                                    sku.priceYuan !== null ? String(sku.priceYuan) : item.price,
+                                    // Never carry another size's price over to one without a price.
+                                    sku.priceYuan !== null
+                                      ? String(sku.priceYuan)
+                                      : item.sku?.priceYuan != null &&
+                                          item.price === String(item.sku.priceYuan)
+                                        ? ''
+                                        : item.price,
                                 })
                               }
                               className={[
@@ -807,7 +822,7 @@ export default function AdminCreateOrderPage() {
                                   sku.priceYuan !== null ? 'text-white/50' : 'text-white/30'
                                 }
                               >
-                                {sku.priceYuan !== null ? `¥${sku.priceYuan}` : 'нет в наличии'}
+                                {skuPriceText(sku)}
                               </span>
                             </button>
                           ))}

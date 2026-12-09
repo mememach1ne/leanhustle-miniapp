@@ -1,10 +1,32 @@
-import type { DewuProductSku, DewuResolvedProduct, ProductImage } from '@lean-poizon/shared';
+import type {
+  DewuProductSku,
+  DewuResolvedProduct,
+  PriceRangeYuan,
+  ProductImage,
+  SkuPriceStatus,
+} from '@lean-poizon/shared';
 import { Injectable, Logger } from '@nestjs/common';
 
 import { productResolveError } from '../product-resolve-error';
 import type { DewuApiRawProductResponse } from './dewu-api-client.service';
 
 type DewuApiRawProductData = NonNullable<DewuApiRawProductResponse['data']>;
+
+/** GLOBAL price in fen → our price in yuan (+¥2). */
+const fenToYuan = (fen: number) => Number((fen / 100 + 2).toFixed(2));
+
+/** Always set, so a cached product without it is known to be an old record. */
+const toPriceStatus = (raw: string | undefined, hasPrice: boolean): SkuPriceStatus => {
+  if (hasPrice) return raw === 'stock_unconfirmed' ? 'stock_unconfirmed' : 'exact';
+  // An older engine sends no status: no price meant «Нет в наличии».
+  return raw === undefined || raw === 'no_offers' ? 'no_offers' : 'price_unknown';
+};
+
+const toPriceRange = (data: DewuApiRawProductData): PriceRangeYuan | undefined => {
+  const min = Number(data.minPriceFen);
+  const max = Number(data.maxPriceFen);
+  return min > 0 && max >= min ? { min: fenToYuan(min), max: fenToYuan(max) } : undefined;
+};
 
 @Injectable()
 export class DewuProductMapperService {
@@ -35,9 +57,11 @@ export class DewuProductMapperService {
       throw productResolveError('PRODUCT_UNPARSEABLE');
     }
 
-    // A card with no SKUs, or with no SKU that has a GLOBAL price, can't be
-    // priced or added to the cart — a dead card is worse than manual mode.
-    if (product.availableSkus.length === 0) {
+    // No priced SKU: with statuses from the engine the card still makes sense
+    // (the client types the price, or sees it's out of stock); without them —
+    // a dead card is worse than manual mode.
+    const hasStatuses = (payload.data.skuList ?? []).some((sku) => sku.priceStatus);
+    if (product.availableSkus.length === 0 && !hasStatuses) {
       this.logger.warn(
         `No purchasable SKUs for dwSpuId=${resolvedLink.dwSpuId} (skus=${product.skus.length})`,
       );
@@ -76,7 +100,8 @@ export class DewuProductMapperService {
         version: versionAttr?.enValue ?? versionAttr?.cnValue,
         minBidPrice,
         isAvailable,
-        priceYuan: isAvailable ? Number((minBidPrice / 100 + 2).toFixed(2)) : null,
+        priceYuan: isAvailable ? fenToYuan(minBidPrice) : null,
+        priceStatus: toPriceStatus(sku.priceStatus, isAvailable),
       } satisfies DewuProductSku;
     });
 
@@ -97,6 +122,7 @@ export class DewuProductMapperService {
       sizeChart: data.sizeChart || undefined,
       skus,
       availableSkus: skus.filter((sku) => sku.isAvailable),
+      priceRangeYuan: toPriceRange(data),
     };
   }
 }

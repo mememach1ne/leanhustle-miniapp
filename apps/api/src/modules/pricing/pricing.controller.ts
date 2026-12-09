@@ -56,6 +56,7 @@ export class PricingController {
     await this.managerHelpNotificationService.sendHelpRequest({
       dewuLink: dto.dewuLink,
       size: dto.size,
+      productTitle: dto.productTitle,
       deliveryCategory: dto.deliveryCategory,
       comment: dto.comment,
       username: user.username,

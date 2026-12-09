@@ -14,7 +14,7 @@ export const LEGAL = {
   site: 'china.leanhustle.net',
   contact: '@lh_poizonmanager',
   contactUrl: 'https://t.me/lh_poizonmanager',
-  edition: '8 декабря 2026 г.',
+  edition: '9 декабря 2026 г.',
 };
 
 /**

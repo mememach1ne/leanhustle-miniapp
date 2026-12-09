@@ -4,6 +4,12 @@ import { Inject, Injectable, Logger } from '@nestjs/common';
 import { PrismaService } from '../../../prisma/prisma.service';
 
 const CACHE_TTL_MS = 6 * 60 * 60 * 1000; // 6 hours
+/** Prices the engine couldn't get may appear soon — don't freeze the gap for 6 hours. */
+const INCOMPLETE_TTL_MS = 30 * 60 * 1000;
+
+const isIncomplete = (product: DewuResolvedProduct) =>
+  product.availableSkus.length === 0 ||
+  product.skus.some((sku) => sku.priceStatus === 'price_unknown');
 
 @Injectable()
 export class ProductCacheService {
@@ -28,12 +34,17 @@ export class ProductCacheService {
       return null;
     }
 
-    return row.payload as unknown as DewuResolvedProduct;
+    const product = row.payload as unknown as DewuResolvedProduct;
+    // Saved before sizes had a status: «no price» there may mean anything — ask again.
+    if (product.skus.some((sku) => !sku.priceStatus)) return null;
+    return product;
   }
 
   /** Upsert a fresh cache entry. */
   async set(dwSpuId: string, payload: DewuResolvedProduct): Promise<void> {
-    const expiresAt = new Date(Date.now() + CACHE_TTL_MS);
+    const expiresAt = new Date(
+      Date.now() + (isIncomplete(payload) ? INCOMPLETE_TTL_MS : CACHE_TTL_MS),
+    );
     await this.prisma.productCache.upsert({
       where: { dwSpuId },
       create: {

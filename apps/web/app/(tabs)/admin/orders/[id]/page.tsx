@@ -1,7 +1,12 @@
 'use client';
 
 import type { StaffOrderDetailsDto } from '@lean-poizon/shared';
-import { ORDER_MARKETPLACE_TITLE, ORDER_STATUS_LABELS, OrderStatus } from '@lean-poizon/shared';
+import {
+  itemPriceNoteText,
+  ORDER_MARKETPLACE_TITLE,
+  ORDER_STATUS_LABELS,
+  OrderStatus,
+} from '@lean-poizon/shared';
 import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
@@ -382,6 +387,9 @@ export default function AdminOrderDetailPage() {
                 <p className="text-xs text-white/50">
                   Размер: {item.size} · x{item.quantity} · ¥{item.priceYuan}
                 </p>
+                {itemPriceNoteText(item) ? (
+                  <p className="text-xs text-amber-200">{itemPriceNoteText(item)}</p>
+                ) : null}
                 <p className="text-xs text-white/40">
                   ${item.lineTotalUsd} + {item.lineDeliveryRub}₽ дост. + {item.lineDutyRub}₽ пошл.
                 </p>

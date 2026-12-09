@@ -3,13 +3,31 @@ export interface ProductImage {
   alt?: string;
 }
 
+/**
+ * What the engine knows about a size:
+ * - exact             — an offer with this price
+ * - stock_unconfirmed — priced, but this very size isn't confirmed in stock
+ * - price_unknown     — may be on sale, the price couldn't be fetched
+ * - no_offers         — nobody sells it
+ */
+export type SkuPriceStatus = 'exact' | 'stock_unconfirmed' | 'price_unknown' | 'no_offers';
+
+/** Lowest / highest price among the sizes, ¥ — a hint, never used to price an order. */
+export interface PriceRangeYuan {
+  min: number;
+  max: number;
+}
+
 export interface DewuProductSku {
   dwSkuId: string;
   size: string;
   version?: string;
   minBidPrice: number;
+  /** Has a price (can be calculated as is). The label comes from priceStatus. */
   isAvailable: boolean;
   priceYuan: number | null;
+  /** Missing only in data saved before 2026-12-09 — read it with skuPriceStatus(). */
+  priceStatus?: SkuPriceStatus;
 }
 
 export interface DewuResolvedProduct {
@@ -28,6 +46,7 @@ export interface DewuResolvedProduct {
   sizeChart?: string;
   skus: DewuProductSku[];
   availableSkus: DewuProductSku[];
+  priceRangeYuan?: PriceRangeYuan;
 }
 
 export interface ResolveProductRequest {

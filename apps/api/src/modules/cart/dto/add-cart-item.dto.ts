@@ -1,5 +1,5 @@
 import { DeliveryCategory, ProductCategoryGroup } from '@lean-poizon/shared';
-import { IsEnum, IsInt, IsNotEmpty, IsNumber, IsOptional, IsString, IsUrl, Max, MaxLength, Min } from 'class-validator';
+import { IsBoolean, IsEnum, IsInt, IsNotEmpty, IsNumber, IsOptional, IsString, IsUrl, Max, MaxLength, Min } from 'class-validator';
 
 export class AddCartItemDto {
   @IsUrl({}, { message: 'dewuLink должен быть валидным URL' })
@@ -88,4 +88,8 @@ export class AddCartItemDto {
   @Min(1)
   @Max(20)
   quantity?: number;
+
+  @IsOptional()
+  @IsBoolean()
+  clientPrice?: boolean;
 }

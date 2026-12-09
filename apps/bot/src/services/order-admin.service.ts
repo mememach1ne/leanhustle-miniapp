@@ -18,6 +18,8 @@ import {
   OrderStatus,
   encodeManagerOrderCallback,
   getDeliveryCategoryLabel,
+  itemPriceNoteText,
+  skuPriceStatus,
 } from '@lean-poizon/shared';
 
 type SettingsFieldKey =
@@ -795,14 +797,10 @@ export class OrderAdminService {
     draft.current = {
       ...draft.current,
       sizeLabel: sku.size,
-      priceYuan:
-        sku.priceYuan != null
-          ? sku.priceYuan
-          : sku.minBidPrice
-          ? sku.minBidPrice / 100
-          : draft.current.priceYuan,
+      priceYuan: sku.priceYuan ?? undefined,
     };
-    draft.step = 'item_category';
+    // No price from the engine — the manager types it next.
+    draft.step = draft.current.priceYuan ? 'item_category' : 'item_price';
     this.updateManualOrderDraft(managerId, draft);
     return sku;
   }
@@ -996,16 +994,17 @@ export class OrderAdminService {
     ];
     if (product.brand) lines.push(`Бренд: ${product.brand}`);
     lines.push('');
-    if (product.availableSkus.length > 0) {
-      lines.push('Выберите размер кнопкой ниже — цена и название подставятся автоматически.');
-    } else {
-      lines.push('Доступных SKU нет — введите данные вручную.');
-    }
+    lines.push(
+      product.skus.some((sku) => skuPriceStatus(sku) !== 'no_offers')
+        ? 'Выберите размер кнопкой ниже — название и цена подставятся. Если цены нет, бот её спросит.'
+        : 'Размеров нет в наличии. Если размер есть на Poizon, выберите его и введите цену.',
+    );
     return lines.join('\n');
   }
 
   buildManualItemSizePickerKeyboard(product: DewuResolvedProduct): InlineKeyboardMarkup {
-    const skus = product.availableSkus.length > 0 ? product.availableSkus : product.skus;
+    const orderable = product.skus.filter((sku) => skuPriceStatus(sku) !== 'no_offers');
+    const skus = orderable.length > 0 ? orderable : product.skus;
     const rows: InlineKeyboardMarkup['inline_keyboard'] = [];
     for (let i = 0; i < skus.length; i += 2) {
       rows.push(
@@ -1014,7 +1013,9 @@ export class OrderAdminService {
             sku.priceYuan != null ? sku.priceYuan : sku.minBidPrice / 100;
           const priceText = Number.isFinite(priceYuan) && priceYuan > 0
             ? ` · ${Math.round(priceYuan)}¥`
-            : '';
+            : skuPriceStatus(sku) === 'price_unknown'
+              ? ' · цена?'
+              : ' · нет';
           return {
             text: `${sku.size}${priceText}`.slice(0, 60),
             callback_data: this.encodeManualOrderCallback(`sku:${sku.dwSkuId}`),
@@ -1911,6 +1912,7 @@ export class OrderAdminService {
           `Размер: ${item.size}${item.version ? `, ${item.version}` : ''}`,
           `Количество: ${item.quantity}`,
           `Цена: ${item.priceYuan.toFixed(2)} CNY / $${item.totalUsd.toFixed(2)}`,
+          ...(itemPriceNoteText(item) ? [`Внимание: ${itemPriceNoteText(item)}`] : []),
           `Доставка: ${item.deliveryRub} ₽`,
           `Пошлина: ${item.dutyRub} ₽`,
           item.dewuLink,

@@ -101,6 +101,8 @@ type OrderWithItems = {
     photoReport?: string | null;
     photoReportComment?: string | null;
     photoReportUrls?: Prisma.JsonValue | null;
+    priceNote?: string | null;
+    priceRange?: string | null;
   }>;
 };
 
@@ -147,6 +149,8 @@ export const mapOrderItemToDto = (item: OrderWithItems['items'][number]): OrderI
     categoryGroup,
     deliveryCategory: resolveDeliveryCategory(item.deliveryCategory, categoryGroup),
     estimatedWeightKg: roundUsd(item.estimatedWeightKg),
+    priceNote: item.priceNote ?? null,
+    priceRange: item.priceRange ?? null,
     photoReport:
       item.photoReport === 'basic' || item.photoReport === 'individual'
         ? {
