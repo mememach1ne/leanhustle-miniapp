@@ -8,7 +8,7 @@ import type {
   StaffOrderDetailsDto,
   StaffOrderListItemDto,
 } from '@lean-poizon/shared';
-import { OrderStatus as SharedOrderStatus } from '@lean-poizon/shared';
+import { OrderStatus as SharedOrderStatus, workingProductLink } from '@lean-poizon/shared';
 import {
   BadRequestException,
   ForbiddenException,
@@ -304,7 +304,7 @@ export class OrdersService {
         await tx.orderItem.createMany({
           data: recalculatedItems.map((item) => ({
             orderId: order.id,
-            dewuLink: item.dewuLink,
+            dewuLink: workingProductLink(item.dewuLink),
             dwSpuId: item.dwSpuId,
             dwSkuId: item.dwSkuId,
             productTitle: item.productTitle,

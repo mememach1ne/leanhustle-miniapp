@@ -5,7 +5,13 @@ import type {
   DewuResolvedProduct,
   ItemPriceNote,
 } from '@lean-poizon/shared';
-import { formatPriceRange, isPriceOutlier, priceRangeOf, skuPriceStatus } from '@lean-poizon/shared';
+import {
+  formatPriceRange,
+  isPriceOutlier,
+  priceRangeOf,
+  skuPriceStatus,
+  workingProductLink,
+} from '@lean-poizon/shared';
 import {
   BadRequestException,
   Inject,
@@ -169,7 +175,7 @@ export class CartService {
       await this.prisma.cartItem.create({
         data: {
           cartId: cart.id,
-          dewuLink: dto.dewuLink,
+          dewuLink: workingProductLink(dto.dewuLink),
           dwSpuId: dto.dwSpuId,
           dwSkuId: dto.dwSkuId,
           productTitle: dto.productTitle,

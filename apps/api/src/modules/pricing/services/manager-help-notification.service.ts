@@ -1,3 +1,4 @@
+import { workingProductLink } from '@lean-poizon/shared';
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 
@@ -61,7 +62,7 @@ export class ManagerHelpNotificationService {
       `Пользователь: ${userLine}`,
       `Telegram ID: ${params.telegramId}`,
       '',
-      `Ссылка: ${params.dewuLink}`,
+      `Ссылка: ${workingProductLink(params.dewuLink)}`,
       ...(params.productTitle ? [`Товар: ${params.productTitle}`] : []),
       ...(categoryLabel ? [`Категория: ${categoryLabel}`] : []),
       ...(params.size ? [`Размер: ${params.size}`] : []),
