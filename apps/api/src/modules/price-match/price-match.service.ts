@@ -1,4 +1,5 @@
 import Anthropic from '@anthropic-ai/sdk';
+import { poizonProductUrl } from '@lean-poizon/shared';
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 
@@ -258,7 +259,7 @@ export class PriceMatchService {
       await this.calc.intake({
         telegramId: input.telegramId,
         chatId: input.chatId,
-        text: `https://www.poizon.com/product/detail?spuId=${encodeURIComponent(match.item.spuId)}`,
+        text: poizonProductUrl(String(match.item.spuId)),
         username: input.username,
         firstName: input.firstName,
         lastName: input.lastName,

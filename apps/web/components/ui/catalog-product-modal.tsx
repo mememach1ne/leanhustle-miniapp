@@ -1,7 +1,7 @@
 'use client';
 
 import type { DewuProductSku, DewuResolvedProduct, PricingCalculationResult } from '@lean-poizon/shared';
-import { skuPriceStatus } from '@lean-poizon/shared';
+import { poizonProductUrl, skuPriceStatus } from '@lean-poizon/shared';
 import { useEffect, useState } from 'react';
 
 import { cartApi, pricingApi, productsApi } from '../../lib/api-client';
@@ -247,7 +247,7 @@ export function CatalogProductModal({ spuId, onClose }: { spuId: string; onClose
                   key={selectedSku.dwSkuId}
                   product={product}
                   sku={selectedSku}
-                  poizonUrl={`https://fast.dewu.com/page/productDetail?spuId=${product.dwSpuId}`}
+                  poizonUrl={poizonProductUrl(product.dwSpuId)}
                   onPricing={(result) => {
                     setPricing(result);
                     setAddedSkuId(null);

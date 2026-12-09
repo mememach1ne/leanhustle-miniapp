@@ -1,4 +1,5 @@
 import type { DewuResolvedProduct } from '@lean-poizon/shared';
+import { poizonProductUrl } from '@lean-poizon/shared';
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import type { User } from '@prisma/client';
@@ -92,7 +93,7 @@ export class ProductsService {
     // the engine's /catalog feed). Synthesize a canonical, valid Poizon URL
     // so downstream code (add-to-cart's dewuLink, shown to staff on the
     // order) has something real to store — no special-casing needed there.
-    const syntheticLink = `https://www.poizon.com/product/detail?spuId=${encodeURIComponent(spuId)}`;
+    const syntheticLink = poizonProductUrl(spuId);
 
     if (this.demoTelegramIds.includes(String(user.telegramId))) {
       this.logger.log(`Demo product served (catalog) to telegramId=${user.telegramId}`);
