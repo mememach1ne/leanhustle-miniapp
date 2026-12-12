@@ -5,6 +5,7 @@ import { usePathname } from 'next/navigation';
 import { getAppTabs } from '../../lib/navigation';
 import { useLiteMode } from '../../lib/use-lite-mode';
 import { useAuthStore } from '../../store/auth-store';
+import { GlassToaster } from '../liquid-glass/glass-toast';
 import { Garland } from '../season/new-year-decor';
 import { AmbientBackground } from './ambient-background';
 import { AuthStateBanner } from './auth-state-banner';
@@ -86,6 +87,16 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
       {/* Mobile bottom tab bar (hidden on desktop). */}
       <BottomNavigation />
+
+      {/* Glass toasts («Добавлено в корзину»): above the tab bar, centred. */}
+      <GlassToaster
+        side="bottom"
+        align="center"
+        offset={96}
+        title="Уведомления"
+        labels={{ less: 'Свернуть', clear: 'Очистить' }}
+        aria-label="Уведомления"
+      />
     </div>
   );
 }

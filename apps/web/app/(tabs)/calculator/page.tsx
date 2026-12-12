@@ -3,7 +3,7 @@
 import type { DeliveryCategory, ProductResolveErrorCode } from '@lean-poizon/shared';
 import { skuPriceStatus } from '@lean-poizon/shared';
 import axios from 'axios';
-import { useSearchParams } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { Suspense, useEffect, useMemo, useRef, useState } from 'react';
 
 import { ColourPicker } from '../../../components/ui/colour-picker';
@@ -18,6 +18,7 @@ import { orderableCount, PriceEntry, skuPriceLabel } from '../../../components/u
 import { ProductMiniCard } from '../../../components/ui/product-mini-card';
 import { SectionCard } from '../../../components/ui/section-card';
 import { SizeChartModal } from '../../../components/ui/size-chart-modal';
+import { toastAddedToCart } from '../../../lib/added-to-cart';
 import { cartApi, pricingApi, productsApi } from '../../../lib/api-client';
 import { CATEGORY_GROUPS, getDeliveryCategoryLabel } from '../../../lib/delivery-categories';
 import { extractAxiosMessage, isAxiosClientError } from '../../../lib/error-utils';
@@ -185,6 +186,7 @@ const classifyResolveFailure = (error: unknown): ResolveFailure => {
 
 function CalculatorPageContent() {
   const searchParams = useSearchParams();
+  const router = useRouter();
   const spuIdParam = searchParams.get('spuId');
   const resolvedSpuIdRef = useRef<string | null>(null);
 
@@ -435,6 +437,12 @@ function CalculatorPageContent() {
 
       setCart(response);
       setAddedSkuId(pricing.dwSkuId);
+      toastAddedToCart({
+        title: product.title,
+        size: [pricing.size, pricing.version].filter(Boolean).join(' '),
+        quantity: addQuantity,
+        openCart: () => router.push('/cart'),
+      });
       setCartMessage(
         addQuantity === 1 ? 'Товар добавлен в корзину.' : `В корзину добавлено: ${addQuantity} шт.`,
       );

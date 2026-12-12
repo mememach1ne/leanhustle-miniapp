@@ -10,6 +10,8 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 
+import { GlassTabs } from '../../../components/liquid-glass';
+import { Switch } from '../../../components/liquid-glass/controls/Switch';
 import { NewYearArrivalBadge } from '../../../components/season/new-year-decor';
 import { EmptyState } from '../../../components/ui/empty-state';
 import { FeedbackMessage } from '../../../components/ui/feedback-message';
@@ -699,7 +701,11 @@ export default function CartPage() {
                           title="Страховка"
                           hint={`Вернём стоимость при порче или утере${cart.summary.insuranceRub ? ` · ≈ ${cart.summary.insuranceRub} ₽` : ' · 1%'}`}
                           control={
-                            <Toggle
+                            <Switch
+                              label=""
+                              theme="dark"
+                              color="#29C3C5"
+                              size="md"
                               checked={insurance}
                               onChange={(v) => {
                                 hapticSelection();
@@ -713,26 +719,27 @@ export default function CartPage() {
                           title="Доп. упаковка"
                           hint={
                             packaging === 'crate'
-                              ? 'Жёсткий каркас поверх посылки — только для хрупкого'
-                              : 'Товар и так приходит в своей коробке Poizon'
+                              ? `Жёсткий каркас поверх посылки — только для хрупкого · +${EXTRA_SERVICE_PRICES.packaging.crate} ₽`
+                              : packaging === 'box'
+                                ? `Вторая коробка поверх коробки Poizon · +${EXTRA_SERVICE_PRICES.packaging.box} ₽`
+                                : `Товар и так приходит в своей коробке Poizon · коробка +${EXTRA_SERVICE_PRICES.packaging.box} ₽, обрешётка +${EXTRA_SERVICE_PRICES.packaging.crate} ₽`
                           }
                           below={
                             <>
-                              <Segmented<PackagingOption | null>
-                                value={packaging}
-                                onChange={setPackaging}
+                              <GlassTabs<'none' | PackagingOption>
+                                aria-label="Доп. упаковка"
+                                size="md"
+                                className="!flex w-full bg-white/[0.06] [&_[role=radio]]:min-w-0 [&_[role=radio]]:flex-1 [&_[role=radio]]:!px-1"
+                                highlightClassName="bg-[#2a4446]"
+                                value={packaging ?? 'none'}
+                                onValueChange={(v) => {
+                                  hapticSelection();
+                                  setPackaging(v === 'none' ? null : v);
+                                }}
                                 options={[
-                                  { value: null, label: 'Не нужна' },
-                                  {
-                                    value: 'box',
-                                    label: 'Доп. коробка',
-                                    hint: `+${EXTRA_SERVICE_PRICES.packaging.box} ₽`,
-                                  },
-                                  {
-                                    value: 'crate',
-                                    label: 'Обрешётка',
-                                    hint: `+${EXTRA_SERVICE_PRICES.packaging.crate} ₽`,
-                                  },
+                                  { value: 'none', label: 'Не нужна' },
+                                  { value: 'box', label: 'Коробка' },
+                                  { value: 'crate', label: 'Обрешётка' },
                                 ]}
                               />
                               {packaging === 'box' ? (

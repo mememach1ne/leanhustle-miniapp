@@ -1,60 +1,68 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useSyncExternalStore } from 'react';
 
 const STORAGE_KEY = 'lh_lite';
 
 /**
  * "Lite" mode from leanhustle.net: drops the WebGL liquid background,
- * blur and animations for weak PCs / phones. Auto-enabled on the first
- * visit for small, touch, low-core/low-memory or save-data devices; the
- * user's explicit choice is remembered. Toggles `html.lite` for CSS.
+ * blur and fewer animations. Since 2026-12-13 it turns on by itself only on
+ * really weak devices (≤ 2 GB memory, ≤ 2 cores) or with «save data»; phones
+ * and touch screens keep the full design and switch it in the profile. The
+ * user's explicit choice is remembered. One state for the whole app
+ * (desktop switch, profile switch), shown as `html.lite` for CSS.
  */
+let lite: boolean | null = null;
+const listeners = new Set<() => void>();
+
+function detect(): boolean {
+  try {
+    const stored = localStorage.getItem(STORAGE_KEY);
+    if (stored === '1' || stored === '0') return stored === '1';
+  } catch {
+    // Storage blocked — fall back to auto-detection.
+  }
+  const nav = navigator as Navigator & {
+    deviceMemory?: number;
+    connection?: { saveData?: boolean };
+  };
+  const weak = Boolean(nav.hardwareConcurrency && nav.hardwareConcurrency <= 2);
+  const lowMem = Boolean(nav.deviceMemory && nav.deviceMemory <= 2);
+  const saveData = Boolean(nav.connection?.saveData);
+  return weak || lowMem || saveData;
+}
+
+function set(next: boolean) {
+  lite = next;
+  document.documentElement.classList.toggle('lite', next);
+  listeners.forEach((listener) => listener());
+}
+
+function subscribe(listener: () => void) {
+  listeners.add(listener);
+  return () => listeners.delete(listener);
+}
+
 export function useLiteMode() {
-  const [lite, setLite] = useState<boolean | null>(null);
+  const value = useSyncExternalStore(
+    subscribe,
+    () => lite,
+    () => null,
+  );
 
   useEffect(() => {
-    let stored: string | null = null;
-    try {
-      stored = localStorage.getItem(STORAGE_KEY);
-    } catch {
-      // Storage blocked — fall back to auto-detection.
-    }
-
-    if (stored === '1' || stored === '0') {
-      setLite(stored === '1');
-      return;
-    }
-
-    const nav = navigator as Navigator & {
-      deviceMemory?: number;
-      connection?: { saveData?: boolean };
-    };
-    const weak = Boolean(nav.hardwareConcurrency && nav.hardwareConcurrency <= 4);
-    const lowMem = Boolean(nav.deviceMemory && nav.deviceMemory <= 4);
-    const small = window.matchMedia('(max-width: 680px)').matches;
-    const touch = window.matchMedia('(pointer: coarse)').matches;
-    const saveData = Boolean(nav.connection?.saveData);
-    setLite(small || weak || lowMem || touch || saveData);
+    if (lite === null) set(detect());
   }, []);
-
-  useEffect(() => {
-    if (lite === null) return;
-    document.documentElement.classList.toggle('lite', lite);
-    return () => document.documentElement.classList.remove('lite');
-  }, [lite]);
 
   const toggle = useCallback(() => {
-    setLite((prev) => {
-      const next = !prev;
-      try {
-        localStorage.setItem(STORAGE_KEY, next ? '1' : '0');
-      } catch {
-        // Ignore — the choice just won't persist.
-      }
-      return next;
-    });
+    const next = !lite;
+    try {
+      localStorage.setItem(STORAGE_KEY, next ? '1' : '0');
+    } catch {
+      // Ignore — the choice just won't persist.
+    }
+    set(next);
   }, []);
 
-  return { lite: lite ?? false, ready: lite !== null, toggle };
+  return { lite: value ?? false, ready: value !== null, toggle };
 }

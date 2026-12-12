@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useEffect, useState } from 'react';
 
 import { AuthDebugBlock } from '../../../components/debug/auth-debug-block';
+import { Switch } from '../../../components/liquid-glass/controls/Switch';
 import { LoyaltyCard } from '../../../components/profile/loyalty-card';
 import { EmptyState } from '../../../components/ui/empty-state';
 import {
@@ -20,6 +21,7 @@ import { PageSection } from '../../../components/ui/page-section';
 import { SectionCard } from '../../../components/ui/section-card';
 import { ordersApi } from '../../../lib/api-client';
 import { tokenStorage } from '../../../lib/token-storage';
+import { useLiteMode } from '../../../lib/use-lite-mode';
 import { useAuthStore } from '../../../store/auth-store';
 
 const SUPPORT_TELEGRAM_URL = 'https://t.me/lh_poizonmanager';
@@ -189,6 +191,9 @@ export default function ProfilePage() {
         </a>
       </div>
 
+      {/* Lite — phones (desktop has the switch in the top right corner). */}
+      <LiteRow />
+
       {/* Logout — mobile browser only (desktop uses the sidebar). */}
       <div className="lg:hidden">
         <LogoutButton />
@@ -202,6 +207,31 @@ export default function ProfilePage() {
         </p>
       </div>
     </PageSection>
+  );
+}
+
+function LiteRow() {
+  const { lite, ready, toggle } = useLiteMode();
+  return (
+    <div className="lg-surface flex items-center gap-3 rounded-[22px] px-4 py-3 lg:hidden">
+      <div className="min-w-0 flex-1">
+        <p className="text-sm font-semibold text-white">Облегчённый режим</p>
+        <p className="mt-0.5 text-[11.5px] leading-4 text-[var(--muted)]">
+          Меньше эффектов — для слабых телефонов
+        </p>
+      </div>
+      {ready ? (
+        <Switch
+          label=""
+          theme="dark"
+          color="#29C3C5"
+          checked={lite}
+          onChange={(next) => {
+            if (next !== lite) toggle();
+          }}
+        />
+      ) : null}
+    </div>
   );
 }
 

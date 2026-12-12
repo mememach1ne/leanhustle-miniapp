@@ -2,8 +2,10 @@
 
 import type { DewuProductSku, DewuResolvedProduct, PricingCalculationResult } from '@lean-poizon/shared';
 import { poizonProductUrl, skuPriceStatus } from '@lean-poizon/shared';
+import { useRouter } from 'next/navigation';
 import { useEffect, useMemo, useState } from 'react';
 
+import { toastAddedToCart } from '../../lib/added-to-cart';
 import { cartApi, pricingApi, productsApi } from '../../lib/api-client';
 import { getDeliveryCategoryLabel } from '../../lib/delivery-categories';
 import { extractAxiosMessage } from '../../lib/error-utils';
@@ -28,6 +30,7 @@ const formatYuan = (value: number | null) =>
  * the storefront's scroll position and felt like an unwanted detour).
  */
 export function CatalogProductModal({ spuId, onClose }: { spuId: string; onClose: () => void }) {
+  const router = useRouter();
   const setCart = useCartStore((state) => state.setCart);
 
   const [product, setProduct] = useState<DewuResolvedProduct | null>(null);
@@ -147,6 +150,15 @@ export function CatalogProductModal({ spuId, onClose }: { spuId: string; onClose
       setCart(response);
       setAddedSkuId(pricing.dwSkuId);
       hapticNotification('success');
+      toastAddedToCart({
+        title: product.title,
+        size: [pricing.size, pricing.version].filter(Boolean).join(' '),
+        quantity,
+        openCart: () => {
+          onClose();
+          router.push('/cart');
+        },
+      });
     } catch (error) {
       setCartError(extractAxiosMessage(error) ?? 'Не удалось добавить товар в корзину. Попробуйте позже.');
       hapticNotification('error');

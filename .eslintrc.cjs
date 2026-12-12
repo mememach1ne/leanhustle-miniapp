@@ -34,5 +34,6 @@ module.exports = {
       },
     },
   ],
-  ignorePatterns: ['dist', 'node_modules', '.next'],
+  // Liquid Glass UI is copied verbatim from bilalgursen/liquid-glass (its rule: never edit it).
+  ignorePatterns: ['dist', 'node_modules', '.next', '**/components/liquid-glass/**'],
 };
