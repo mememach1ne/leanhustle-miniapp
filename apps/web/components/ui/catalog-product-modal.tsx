@@ -233,6 +233,9 @@ export function CatalogProductModal({ spuId, onClose }: { spuId: string; onClose
                           : 'cursor-not-allowed bg-white/[0.03] text-[#55585e]',
                       ].join(' ')}
                     >
+                      {sku.version ? (
+                        <div className="truncate text-[10.5px] font-semibold opacity-60">{sku.version}</div>
+                      ) : null}
                       <div className="truncate text-sm font-extrabold">{sku.size}</div>
                       <div className="mt-0.5 truncate text-[11px] font-semibold opacity-60">
                         {skuPriceLabel(sku, formatYuan(sku.priceYuan))}

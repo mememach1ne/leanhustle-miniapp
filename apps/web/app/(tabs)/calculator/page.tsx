@@ -981,6 +981,9 @@ function CalculatorPageContent() {
                               : 'border-white/5 bg-white/[0.03] text-slate-500',
                       ].join(' ')}
                     >
+                      {sku.version ? (
+                        <div className="truncate text-[11px] opacity-60">{sku.version}</div>
+                      ) : null}
                       <div className="text-sm font-semibold">{sku.size}</div>
                       <div className="mt-1 text-xs opacity-80">
                         {skuPriceLabel(sku, formatYuan(sku.priceYuan))}

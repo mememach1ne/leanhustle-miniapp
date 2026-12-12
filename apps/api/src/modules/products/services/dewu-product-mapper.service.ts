@@ -97,7 +97,18 @@ export class DewuProductMapperService {
       return {
         dwSkuId: String(sku.dwSkuId),
         size: sizeAttr?.enValue ?? sizeAttr?.cnValue ?? variantLabel,
-        version: versionAttr?.enValue ?? versionAttr?.cnValue,
+        // Colour and the like next to the size («Washed Black» / «Washed White»
+        // of the same «S»); without a size the label above already has them.
+        version:
+          versionAttr?.enValue ??
+          versionAttr?.cnValue ??
+          (sizeAttr
+            ? attrs
+                .filter((attr) => attr !== sizeAttr)
+                .map((attr) => attr.enValue ?? attr.cnValue)
+                .filter((value): value is string => Boolean(value && value.trim()))
+                .join(' / ') || undefined
+            : undefined),
         minBidPrice,
         isAvailable,
         priceYuan: isAvailable ? fenToYuan(minBidPrice) : null,
