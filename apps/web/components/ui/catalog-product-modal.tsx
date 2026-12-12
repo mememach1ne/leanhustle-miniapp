@@ -18,6 +18,7 @@ import { FeedbackMessage } from './feedback-message';
 import { InfoRow } from './info-row';
 import { LoadingBlock } from './loading-block';
 import { orderableCount, PriceEntry, skuPriceLabel } from './price-entry';
+import { ProductActions } from './product-actions';
 import { SizeChartModal } from './size-chart-modal';
 
 const formatYuan = (value: number | null) =>
@@ -180,6 +181,8 @@ export function CatalogProductModal({ spuId, onClose }: { spuId: string; onClose
             <path d="M6 6l12 12M18 6L6 18" />
           </svg>
         </button>
+
+        {product ? <ProductActions spuId={product.dwSpuId} title={product.title} /> : null}
 
         <div className="min-h-0 flex-1 overflow-y-auto px-3.5 pb-4">
           {isLoadingProduct ? (
