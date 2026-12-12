@@ -19,6 +19,7 @@ import { ProductMiniCard } from '../../../components/ui/product-mini-card';
 import { SectionCard } from '../../../components/ui/section-card';
 import { SizeChartModal } from '../../../components/ui/size-chart-modal';
 import { cartApi, pricingApi, productsApi } from '../../../lib/api-client';
+import { rippleFrom } from '../../../lib/cart-ripple';
 import { CATEGORY_GROUPS, getDeliveryCategoryLabel } from '../../../lib/delivery-categories';
 import { extractAxiosMessage, isAxiosClientError } from '../../../lib/error-utils';
 import { colourGroups, firstPricedSku } from '../../../lib/sku-colours';
@@ -401,7 +402,8 @@ function CalculatorPageContent() {
   };
 
   // --- Add to cart (API mode) ---
-  const handleAddToCart = async () => {
+  const handleAddToCart = async (event?: React.MouseEvent<HTMLElement>) => {
+    const button = event?.currentTarget;
     if (!product || !selectedSku || !pricing) {
       return;
     }
@@ -435,6 +437,7 @@ function CalculatorPageContent() {
 
       setCart(response);
       setAddedSkuId(pricing.dwSkuId);
+      rippleFrom(button);
       setCartMessage(
         addQuantity === 1 ? 'Товар добавлен в корзину.' : `В корзину добавлено: ${addQuantity} шт.`,
       );

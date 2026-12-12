@@ -5,6 +5,7 @@ import { poizonProductUrl, skuPriceStatus } from '@lean-poizon/shared';
 import { useEffect, useMemo, useState } from 'react';
 
 import { cartApi, pricingApi, productsApi } from '../../lib/api-client';
+import { rippleFrom } from '../../lib/cart-ripple';
 import { getDeliveryCategoryLabel } from '../../lib/delivery-categories';
 import { extractAxiosMessage } from '../../lib/error-utils';
 import { colourGroups, firstPricedSku } from '../../lib/sku-colours';
@@ -115,7 +116,8 @@ export function CatalogProductModal({ spuId, onClose }: { spuId: string; onClose
     return () => document.removeEventListener('keydown', handleKeyDown);
   }, [onClose]);
 
-  const handleAddToCart = async () => {
+  const handleAddToCart = async (event?: React.MouseEvent<HTMLElement>) => {
+    const button = event?.currentTarget;
     if (!product || !selectedSku || !pricing) return;
 
     setIsAddingToCart(true);
@@ -147,6 +149,7 @@ export function CatalogProductModal({ spuId, onClose }: { spuId: string; onClose
       setCart(response);
       setAddedSkuId(pricing.dwSkuId);
       hapticNotification('success');
+      rippleFrom(button);
     } catch (error) {
       setCartError(extractAxiosMessage(error) ?? 'Не удалось добавить товар в корзину. Попробуйте позже.');
       hapticNotification('error');
