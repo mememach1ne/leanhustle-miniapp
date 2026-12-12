@@ -4,8 +4,9 @@ import type { DeliveryCategory, ProductResolveErrorCode } from '@lean-poizon/sha
 import { skuPriceStatus } from '@lean-poizon/shared';
 import axios from 'axios';
 import { useSearchParams } from 'next/navigation';
-import { Suspense, useEffect, useRef, useState } from 'react';
+import { Suspense, useEffect, useMemo, useRef, useState } from 'react';
 
+import { ColourPicker } from '../../../components/ui/colour-picker';
 import { DutyRow } from '../../../components/ui/duty-row';
 import { EmptyState } from '../../../components/ui/empty-state';
 import { FeedbackMessage } from '../../../components/ui/feedback-message';
@@ -20,6 +21,7 @@ import { SizeChartModal } from '../../../components/ui/size-chart-modal';
 import { cartApi, pricingApi, productsApi } from '../../../lib/api-client';
 import { CATEGORY_GROUPS, getDeliveryCategoryLabel } from '../../../lib/delivery-categories';
 import { extractAxiosMessage, isAxiosClientError } from '../../../lib/error-utils';
+import { colourGroups, firstPricedSku } from '../../../lib/sku-colours';
 import {
   hapticImpact,
   hapticNotification,
@@ -230,6 +232,15 @@ function CalculatorPageContent() {
   const clearManualPricing = useCalculatorStore((state) => state.clearManualPricing);
   const setCart = useCartStore((state) => state.setCart);
 
+  // Colourways: tiles with photos first, then the sizes of the chosen one.
+  const colours = useMemo(() => (product ? colourGroups(product) : []), [product]);
+  const [colourKey, setColourKey] = useState<string | null>(null);
+  useEffect(() => setColourKey(null), [product?.dwSpuId]);
+  const colour = colours.length
+    ? (colours.find((g) => g.key === (colourKey ?? selectedSku?.version ?? '')) ?? colours[0])
+    : null;
+  const shownSkus = colour ? colour.skus : (product?.skus ?? []);
+
   // --- Resolve product opened from the "Магазин" storefront (?spuId=) ---
   const resolveCatalogProduct = async (spuId: string) => {
     setHasSubmitted(true);
@@ -405,7 +416,7 @@ function CalculatorPageContent() {
         dwSpuId: product.dwSpuId,
         dwSkuId: pricing.dwSkuId,
         productTitle: product.title,
-        productImage: product.mainImage,
+        productImage: selectedSku.image ?? product.mainImage,
         size: pricing.size,
         version: pricing.version,
         categoryL1: product.categoryL1,
@@ -958,8 +969,28 @@ function CalculatorPageContent() {
                 </div>
               </div>
 
-              <div className="mt-4 grid grid-cols-2 gap-2">
-                {product.skus.map((sku) => {
+              {colour ? (
+                <div className="mt-4">
+                  <p className="text-sm font-semibold text-white">
+                    Цвет <span className="font-normal text-[var(--muted)]">· {colour.label}</span>
+                  </p>
+                  <div className="mt-2.5">
+                    <ColourPicker
+                      groups={colours}
+                      value={colour.key}
+                      onChange={(group) => {
+                        if (group.key === colour.key) return;
+                        setColourKey(group.key);
+                        selectSku(firstPricedSku(group));
+                        hapticSelection();
+                      }}
+                    />
+                  </div>
+                </div>
+              ) : null}
+
+              <div className="mt-4 grid grid-cols-2 gap-2 lg:grid-cols-3">
+                {shownSkus.map((sku) => {
                   const isSelected = selectedSku?.dwSkuId === sku.dwSkuId;
 
                   return (
@@ -981,7 +1012,7 @@ function CalculatorPageContent() {
                               : 'border-white/5 bg-white/[0.03] text-slate-500',
                       ].join(' ')}
                     >
-                      {sku.version ? (
+                      {sku.version && !colour ? (
                         <div className="truncate text-[11px] opacity-60">{sku.version}</div>
                       ) : null}
                       <div className="text-sm font-semibold">{sku.size}</div>

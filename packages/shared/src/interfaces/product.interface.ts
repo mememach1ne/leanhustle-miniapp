@@ -28,6 +28,8 @@ export interface DewuProductSku {
   priceYuan: number | null;
   /** Missing only in data saved before 2026-12-09 — read it with skuPriceStatus(). */
   priceStatus?: SkuPriceStatus;
+  /** Photo of this colourway (the product photo when the engine has none). */
+  image?: string;
 }
 
 export interface DewuResolvedProduct {

@@ -24,7 +24,7 @@ interface CalculatorState {
   setProductLoading: (isLoading: boolean) => void;
   setPricingLoading: (isLoading: boolean) => void;
   setResolvedProduct: (product: DewuResolvedProduct) => void;
-  selectSku: (sku: DewuProductSku) => void;
+  selectSku: (sku: DewuProductSku | undefined) => void;
   setPricing: (pricing: PricingCalculationResult | undefined) => void;
   setError: (error: string) => void;
   setPricingError: (error: string) => void;

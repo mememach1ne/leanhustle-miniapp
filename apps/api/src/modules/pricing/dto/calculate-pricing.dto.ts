@@ -35,6 +35,10 @@ class CalculatePricingSkuDto {
   @IsOptional()
   @IsString()
   priceStatus?: string;
+
+  @IsOptional()
+  @IsString()
+  image?: string;
 }
 
 class CalculatePricingProductDto {

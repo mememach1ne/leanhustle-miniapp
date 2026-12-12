@@ -9,6 +9,8 @@ interface DewuApiRawSku {
   minBidPrice?: number;
   /** SkuPriceStatus; absent on an engine older than 2026-12-09. */
   priceStatus?: string;
+  /** Photo of this colourway, the same for every size of it (since 2026-12-13). */
+  image?: string;
   saleAttr?: Array<{
     enName?: string;
     enValue?: string;

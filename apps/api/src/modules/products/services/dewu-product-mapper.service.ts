@@ -116,6 +116,7 @@ export class DewuProductMapperService {
         isAvailable,
         priceYuan: isAvailable ? fenToYuan(minBidPrice) : null,
         priceStatus: toPriceStatus(sku.priceStatus, isAvailable),
+        image: sku.image || data.image || undefined,
       } satisfies DewuProductSku;
     });
 

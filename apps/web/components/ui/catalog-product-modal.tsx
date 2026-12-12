@@ -2,13 +2,15 @@
 
 import type { DewuProductSku, DewuResolvedProduct, PricingCalculationResult } from '@lean-poizon/shared';
 import { poizonProductUrl, skuPriceStatus } from '@lean-poizon/shared';
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 
 import { cartApi, pricingApi, productsApi } from '../../lib/api-client';
 import { getDeliveryCategoryLabel } from '../../lib/delivery-categories';
 import { extractAxiosMessage } from '../../lib/error-utils';
+import { colourGroups, firstPricedSku } from '../../lib/sku-colours';
 import { hapticImpact, hapticNotification, hapticSelection } from '../../lib/telegram-web-app';
 import { useCartStore } from '../../store/cart-store';
+import { ColourPicker } from './colour-picker';
 import { DutyRow } from './duty-row';
 import { FeedbackMessage } from './feedback-message';
 import { InfoRow } from './info-row';
@@ -42,6 +44,14 @@ export function CatalogProductModal({ spuId, onClose }: { spuId: string; onClose
   const [addedSkuId, setAddedSkuId] = useState<string | null>(null);
   const [cartError, setCartError] = useState<string | null>(null);
   const [isSizeChartOpen, setIsSizeChartOpen] = useState(false);
+
+  // Colourways: tiles with photos first, then the sizes of the chosen one.
+  const colours = useMemo(() => (product ? colourGroups(product) : []), [product]);
+  const [colourKey, setColourKey] = useState<string | null>(null);
+  const colour = colours.length
+    ? (colours.find((g) => g.key === (colourKey ?? selectedSku?.version ?? '')) ?? colours[0])
+    : null;
+  const shownSkus = colour ? colour.skus : (product?.skus ?? []);
 
   // Resolve the product once, on open.
   useEffect(() => {
@@ -117,7 +127,7 @@ export function CatalogProductModal({ spuId, onClose }: { spuId: string; onClose
         dwSpuId: product.dwSpuId,
         dwSkuId: pricing.dwSkuId,
         productTitle: product.title,
-        productImage: product.mainImage,
+        productImage: selectedSku.image ?? product.mainImage,
         size: pricing.size,
         version: pricing.version,
         categoryL1: product.categoryL1,
@@ -175,9 +185,9 @@ export function CatalogProductModal({ spuId, onClose }: { spuId: string; onClose
           ) : product ? (
             <>
               <div className="grid aspect-[1.35/1] w-full place-items-center overflow-hidden rounded-[24px] bg-white">
-                {product.mainImage ? (
+                {(colour?.image ?? product.mainImage) ? (
                   <img
-                    src={product.mainImage}
+                    src={colour?.image ?? product.mainImage}
                     alt={product.title}
                     loading="lazy"
                     decoding="async"
@@ -194,6 +204,28 @@ export function CatalogProductModal({ spuId, onClose }: { spuId: string; onClose
                 {product.skus.length}
               </p>
 
+              {colour ? (
+                <>
+                  <p className="mt-4 px-0.5 text-[15px] font-bold text-white">
+                    Цвет <span className="font-semibold text-[var(--muted)]">· {colour.label}</span>
+                  </p>
+                  <div className="mt-2.5">
+                    <ColourPicker
+                      groups={colours}
+                      value={colour.key}
+                      onChange={(group) => {
+                        if (group.key === colour.key) return;
+                        setColourKey(group.key);
+                        setSelectedSku(firstPricedSku(group));
+                        setPricing(null);
+                        setAddedSkuId(null);
+                        hapticSelection();
+                      }}
+                    />
+                  </div>
+                </>
+              ) : null}
+
               <div className="mt-4 flex items-center justify-between gap-3 px-0.5">
                 <p className="text-[15px] font-bold text-white">Размер</p>
                 {product.sizeChart ? (
@@ -208,7 +240,7 @@ export function CatalogProductModal({ spuId, onClose }: { spuId: string; onClose
               </div>
 
               <div className="mt-2.5 grid grid-cols-3 gap-2">
-                {product.skus.map((sku) => {
+                {shownSkus.map((sku) => {
                   const isSelected = selectedSku?.dwSkuId === sku.dwSkuId;
                   const orderable = skuPriceStatus(sku) !== 'no_offers';
                   return (
@@ -233,7 +265,7 @@ export function CatalogProductModal({ spuId, onClose }: { spuId: string; onClose
                           : 'cursor-not-allowed bg-white/[0.03] text-[#55585e]',
                       ].join(' ')}
                     >
-                      {sku.version ? (
+                      {sku.version && !colour ? (
                         <div className="truncate text-[10.5px] font-semibold opacity-60">{sku.version}</div>
                       ) : null}
                       <div className="truncate text-sm font-extrabold">{sku.size}</div>
