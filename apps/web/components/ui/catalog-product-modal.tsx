@@ -10,6 +10,7 @@ import { getDeliveryCategoryLabel } from '../../lib/delivery-categories';
 import { extractAxiosMessage } from '../../lib/error-utils';
 import { colourGroups, firstPricedSku } from '../../lib/sku-colours';
 import { hapticImpact, hapticNotification, hapticSelection } from '../../lib/telegram-web-app';
+import { variantWord } from '../../lib/variant-word';
 import { useCartStore } from '../../store/cart-store';
 import { ColourPicker } from './colour-picker';
 import { DutyRow } from './duty-row';
@@ -230,7 +231,7 @@ export function CatalogProductModal({ spuId, onClose }: { spuId: string; onClose
               ) : null}
 
               <div className="mt-4 flex items-center justify-between gap-3 px-0.5">
-                <p className="text-[15px] font-bold text-white">Размер</p>
+                <p className="text-[15px] font-bold text-white">{variantWord(product)}</p>
                 {product.sizeChart ? (
                   <button
                     type="button"
@@ -242,7 +243,9 @@ export function CatalogProductModal({ spuId, onClose }: { spuId: string; onClose
                 ) : null}
               </div>
 
-              <div className="mt-2.5 grid grid-cols-3 gap-2">
+              <div
+                className={`mt-2.5 grid gap-2 ${product.variantKind === 'variant' ? 'grid-cols-2' : 'grid-cols-3'}`}
+              >
                 {shownSkus.map((sku) => {
                   const isSelected = selectedSku?.dwSkuId === sku.dwSkuId;
                   const orderable = skuPriceStatus(sku) !== 'no_offers';
@@ -271,7 +274,15 @@ export function CatalogProductModal({ spuId, onClose }: { spuId: string; onClose
                       {sku.version && !colour ? (
                         <div className="truncate text-[10.5px] font-semibold opacity-60">{sku.version}</div>
                       ) : null}
-                      <div className="truncate text-sm font-extrabold">{sku.size}</div>
+                      <div
+                        className={
+                          product.variantKind === 'variant'
+                            ? 'line-clamp-3 break-words text-[13px] font-bold leading-snug'
+                            : 'truncate text-sm font-extrabold'
+                        }
+                      >
+                        {sku.size}
+                      </div>
                       <div className="mt-0.5 truncate text-[11px] font-semibold opacity-60">
                         {skuPriceLabel(sku, formatYuan(sku.priceYuan))}
                       </div>

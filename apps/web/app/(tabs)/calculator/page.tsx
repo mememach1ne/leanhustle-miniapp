@@ -30,6 +30,7 @@ import {
   isIosTelegram,
   readClipboardText,
 } from '../../../lib/telegram-web-app';
+import { variantWord } from '../../../lib/variant-word';
 import { useCalculatorStore } from '../../../store/calculator-store';
 import { useCartStore } from '../../../store/cart-store';
 
@@ -1162,10 +1163,14 @@ function CalculatorPageContent() {
               </>
             ) : (
               <EmptyState
-                title={orderableCount(product) ? 'Выберите размер' : 'Нет в наличии'}
+                title={
+                  orderableCount(product)
+                    ? `Выберите ${variantWord(product).toLowerCase()}`
+                    : 'Нет в наличии'
+                }
                 description={
                   orderableCount(product)
-                    ? 'Нажмите на размер, чтобы увидеть расчёт.'
+                    ? `Нажмите на ${variantWord(product) === 'Размер' ? 'размер' : 'вариант'}, чтобы увидеть расчёт.`
                     : 'Видите размер на Poizon? Нажмите на него.'
                 }
               />

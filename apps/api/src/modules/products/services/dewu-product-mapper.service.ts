@@ -89,6 +89,18 @@ export class DewuProductMapperService {
     data: DewuApiRawProductData,
     resolvedLink: { originalLink: string; resolvedUrl: string; dwSpuId: string },
   ): DewuResolvedProduct {
+    // Attributes that differ between the options — the same «White» on every one says nothing.
+    const valuesByName = new Map<string, Set<string>>();
+    for (const sku of data.skuList ?? []) {
+      for (const attr of sku.saleAttr ?? []) {
+        const name = attr.enName ?? attr.cnName ?? '';
+        const set = valuesByName.get(name) ?? new Set<string>();
+        set.add(attr.enValue ?? attr.cnValue ?? '');
+        valuesByName.set(name, set);
+      }
+    }
+    const varies = (attr: SaleAttr) => (valuesByName.get(attr.enName ?? attr.cnName ?? '')?.size ?? 0) > 1;
+
     const skus = (data.skuList ?? []).map((sku) => {
       const attrs = sku.saleAttr ?? [];
       const sizeAttr = attrs.find(isSize);
@@ -99,8 +111,9 @@ export class DewuProductMapperService {
       // electronics have Capacity. Concatenate every attribute value so
       // the customer sees the real SKU description ("100ml", "Black / 30L",
       // "EU 42") instead of a bogus "Unknown size".
+      const shown = attrs.some(varies) ? attrs.filter(varies) : attrs;
       const variantLabel =
-        attrs
+        shown
           .map((attr) => attr.enValue ?? attr.cnValue)
           .filter((value): value is string => Boolean(value && value.trim()))
           .join(' / ') || 'Стандартный вариант';
@@ -144,6 +157,7 @@ export class DewuProductMapperService {
       sizeChart: data.sizeChart || undefined,
       skus,
       availableSkus: skus.filter((sku) => sku.isAvailable),
+      variantKind: (data.skuList ?? []).some((sku) => (sku.saleAttr ?? []).some(isSize)) ? 'size' : 'variant',
       priceRangeYuan: toPriceRange(data),
     };
   }

@@ -49,6 +49,8 @@ export interface DewuResolvedProduct {
   skus: DewuProductSku[];
   availableSkus: DewuProductSku[];
   priceRangeYuan?: PriceRangeYuan;
+  /** What tells the options apart: a size (clothes, shoes) or anything else (memory, kit, volume). */
+  variantKind?: 'size' | 'variant';
 }
 
 export interface ResolveProductRequest {
