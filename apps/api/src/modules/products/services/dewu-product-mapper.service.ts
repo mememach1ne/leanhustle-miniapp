@@ -12,6 +12,20 @@ import type { DewuApiRawProductResponse } from './dewu-api-client.service';
 
 type DewuApiRawProductData = NonNullable<DewuApiRawProductResponse['data']>;
 
+type SaleAttr = NonNullable<NonNullable<DewuApiRawProductData['skuList']>[number]['saleAttr']>[number];
+
+const isSize = (attr: SaleAttr) => attr.enName === 'Size' || attr.cnName === '尺码';
+
+/** Colour and the like next to the size («Washed Black» of «S»); none when there's no size attribute. */
+const colourOf = (attrs: SaleAttr[], sizeAttr = attrs.find(isSize)): string | undefined =>
+  sizeAttr
+    ? attrs
+        .filter((attr) => attr !== sizeAttr && attr.enName !== 'Version' && attr.cnName !== '版本')
+        .map((attr) => attr.enValue ?? attr.cnValue)
+        .filter((value): value is string => Boolean(value && value.trim()))
+        .join(' / ') || undefined
+    : undefined;
+
 /** GLOBAL price in fen → our price in yuan (+¥2). */
 const fenToYuan = (fen: number) => Number((fen / 100 + 2).toFixed(2));
 
@@ -77,7 +91,7 @@ export class DewuProductMapperService {
   ): DewuResolvedProduct {
     const skus = (data.skuList ?? []).map((sku) => {
       const attrs = sku.saleAttr ?? [];
-      const sizeAttr = attrs.find((attr) => attr.enName === 'Size' || attr.cnName === '尺码');
+      const sizeAttr = attrs.find(isSize);
       const versionAttr = attrs.find((attr) => attr.enName === 'Version' || attr.cnName === '版本');
 
       // Poizon products beyond clothing/footwear use different saleAttr
@@ -97,24 +111,20 @@ export class DewuProductMapperService {
       return {
         dwSkuId: String(sku.dwSkuId),
         size: sizeAttr?.enValue ?? sizeAttr?.cnValue ?? variantLabel,
-        // Colour and the like next to the size («Washed Black» / «Washed White»
-        // of the same «S»); without a size the label above already has them.
-        version:
-          versionAttr?.enValue ??
-          versionAttr?.cnValue ??
-          (sizeAttr
-            ? attrs
-                .filter((attr) => attr !== sizeAttr)
-                .map((attr) => attr.enValue ?? attr.cnValue)
-                .filter((value): value is string => Boolean(value && value.trim()))
-                .join(' / ') || undefined
-            : undefined),
+        version: versionAttr?.enValue ?? versionAttr?.cnValue ?? colourOf(attrs, sizeAttr),
         minBidPrice,
         isAvailable,
         priceYuan: isAvailable ? fenToYuan(minBidPrice) : null,
         priceStatus: toPriceStatus(sku.priceStatus, isAvailable),
       } satisfies DewuProductSku;
     });
+
+    // A colour that every size has says nothing — show it only when there are several.
+    if (new Set(skus.map((sku) => sku.version)).size === 1) {
+      skus.forEach((sku) => {
+        if (sku.version && sku.version === colourOf(data.skuList?.[0]?.saleAttr ?? [])) sku.version = undefined;
+      });
+    }
 
     const gallery: ProductImage[] = (data.baseImage ?? []).filter(Boolean).map((url) => ({ url }));
 
