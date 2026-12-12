@@ -1,10 +1,11 @@
 'use client';
 
 import type { ColourGroup } from '../../lib/sku-colours';
+import { ScrollRow } from './scroll-row';
 
 /**
- * Colourways as photo tiles; the sizes of the chosen one go below. Scrolls
- * sideways on phones, wraps on desktop.
+ * Colourways as photo tiles; the sizes of the chosen one go below. One row
+ * that scrolls sideways: by finger, or with a mouse by dragging / arrows.
  */
 export function ColourPicker({
   groups,
@@ -16,7 +17,7 @@ export function ColourPicker({
   onChange: (group: ColourGroup) => void;
 }) {
   return (
-    <div className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1 [scrollbar-width:none] lg:flex-wrap lg:overflow-visible">
+    <ScrollRow className="-mx-1 gap-2 px-1 pb-1 pt-1" arrows={{ left: '-left-2', right: '-right-2' }}>
       {groups.map((group) => {
         const selected = group.key === value;
         const soldOut = group.orderable === 0;
@@ -58,6 +59,6 @@ export function ColourPicker({
           </button>
         );
       })}
-    </div>
+    </ScrollRow>
   );
 }

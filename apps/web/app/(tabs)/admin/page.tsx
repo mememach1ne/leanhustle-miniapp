@@ -23,6 +23,7 @@ import { FeedbackMessage } from '../../../components/ui/feedback-message';
 import { LoadingBlock } from '../../../components/ui/loading-block';
 import { PageSection } from '../../../components/ui/page-section';
 import { ProfitReportPanel } from '../../../components/ui/profit-report-panel';
+import { ScrollRow } from '../../../components/ui/scroll-row';
 import { SectionCard } from '../../../components/ui/section-card';
 import { adminApi } from '../../../lib/api-client';
 import { extractAxiosMessage } from '../../../lib/error-utils';
@@ -82,7 +83,7 @@ export default function AdminPage() {
   return (
     <PageSection>
       {/* Sub-navigation */}
-      <div className="flex gap-2 overflow-x-auto">
+      <ScrollRow className="gap-2" size="sm" arrows={{ left: '-left-1', right: '-right-1' }}>
         {tabs.map((tab) => (
           <button
             key={tab}
@@ -98,7 +99,7 @@ export default function AdminPage() {
             {tabLabel(tab)}
           </button>
         ))}
-      </div>
+      </ScrollRow>
 
       {activeTab === 'analytics' ? <AnalyticsPanel /> : null}
       {activeTab === 'orders' ? <OrdersPanel /> : null}
@@ -900,7 +901,7 @@ function UsersPanel() {
       </SectionCard>
 
       {/* Filter chips */}
-      <div className="flex gap-1.5 overflow-x-auto">
+      <ScrollRow className="gap-1.5" size="sm" arrows={{ left: '-left-1', right: '-right-1' }}>
         {USERS_FILTERS.map((f) => (
           <button
             key={f.value}
@@ -916,7 +917,7 @@ function UsersPanel() {
             {f.label}
           </button>
         ))}
-      </div>
+      </ScrollRow>
 
       {/* Sort + Export row */}
       <div className="flex items-center gap-2">

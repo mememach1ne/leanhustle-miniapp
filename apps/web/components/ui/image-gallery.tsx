@@ -4,6 +4,7 @@ import type { ProductImage } from '@lean-poizon/shared';
 import { useCallback, useEffect, useState } from 'react';
 
 import { hapticImpact, hapticSelection } from '../../lib/telegram-web-app';
+import { ScrollRow } from './scroll-row';
 
 export function ImageGallery({ images }: { images: ProductImage[] }) {
   const [selectedIndex, setSelectedIndex] = useState(0);
@@ -35,7 +36,7 @@ export function ImageGallery({ images }: { images: ProductImage[] }) {
         </button>
 
         {images.length > 1 ? (
-          <div className="mt-3 flex gap-2 overflow-x-auto" style={{ scrollbarWidth: 'none' }}>
+          <ScrollRow className="mt-3 gap-2 p-1" size="sm" arrows={{ left: '-left-1', right: '-right-1' }}>
             {images.map((image, index) => (
               <button
                 key={image.url}
@@ -57,7 +58,7 @@ export function ImageGallery({ images }: { images: ProductImage[] }) {
                 />
               </button>
             ))}
-          </div>
+          </ScrollRow>
         ) : null}
       </div>
 
