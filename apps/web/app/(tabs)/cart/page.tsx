@@ -13,6 +13,7 @@ import { useEffect, useState } from 'react';
 import { GlassTabs } from '../../../components/liquid-glass';
 import { Switch } from '../../../components/liquid-glass/controls/Switch';
 import { NewYearArrivalBadge } from '../../../components/season/new-year-decor';
+import { CatalogProductModal } from '../../../components/ui/catalog-product-modal';
 import { EmptyState } from '../../../components/ui/empty-state';
 import { FeedbackMessage } from '../../../components/ui/feedback-message';
 import { BoxIcon, CartIcon, LockIcon } from '../../../components/ui/icons';
@@ -150,6 +151,8 @@ export default function CartPage() {
 
   const [busyItemId, setBusyItemId] = useState<string | null>(null);
   const [expandedItemId, setExpandedItemId] = useState<string | null>(null);
+  // The full product card over the cart (photo / title tap); the arrow keeps the short one.
+  const [openSpuId, setOpenSpuId] = useState<string | null>(null);
   const [isCheckoutConfirmOpen, setIsCheckoutConfirmOpen] = useState(false);
   const [isCheckingOut, setIsCheckingOut] = useState(false);
   const [insurance, setInsurance] = useState(false);
@@ -421,6 +424,14 @@ export default function CartPage() {
             {cart.items.map((item) => {
               const isBusy = busyItemId === item.id;
               const isExpanded = expandedItemId === item.id;
+              // Items typed by hand («manual-…») have no Poizon card to open.
+              const openCard = /^\d+$/.test(item.dwSpuId)
+                ? (event: React.MouseEvent) => {
+                    event.stopPropagation();
+                    setOpenSpuId(item.dwSpuId);
+                    hapticSelection();
+                  }
+                : undefined;
 
               return (
                 <SectionCard key={item.id}>
@@ -437,6 +448,7 @@ export default function CartPage() {
                         alt={item.title}
                         loading="lazy"
                         decoding="async"
+                        onClick={openCard}
                         className="h-14 w-14 shrink-0 rounded-[16px] bg-white/5 object-cover"
                       />
                     ) : (
@@ -449,7 +461,12 @@ export default function CartPage() {
                     )}
 
                     <div className="min-w-0 flex-1">
-                      <h3 className="truncate text-sm font-semibold text-white">{item.title}</h3>
+                      <h3
+                        onClick={openCard}
+                        className={`truncate text-sm font-semibold text-white ${openCard ? 'underline-offset-2 hover:underline' : ''}`}
+                      >
+                        {item.title}
+                      </h3>
                       <p className="mt-0.5 text-xs text-[var(--muted)]">
                         {item.size}
                         {item.version ? ` • ${item.version}` : ''} • {item.quantity} шт.
@@ -910,6 +927,10 @@ export default function CartPage() {
           </div>
         </div>
       )}
+
+      {openSpuId ? (
+        <CatalogProductModal spuId={openSpuId} onClose={() => setOpenSpuId(null)} />
+      ) : null}
     </PageSection>
   );
 }
